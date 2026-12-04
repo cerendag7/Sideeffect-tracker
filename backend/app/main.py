@@ -7,7 +7,9 @@ Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 """
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
+from app.check import check
 from app.sider import find_drug, get_drug_names, get_side_effect_names, get_side_effects
 
 app = FastAPI(
@@ -55,6 +57,26 @@ def drug_side_effects(drug_name: str):
         "count": len(side_effects),
         "side_effects": side_effects,
     }
+
+
+class CheckRequest(BaseModel):
+    medicines: list[str] = Field(examples=[["aspirin", "omeprazole"]])
+    symptoms: list[str] = Field(examples=[["Nausea", "Diarrhoea", "Headache"]])
+
+
+@app.post("/check")
+def check_symptoms(request: CheckRequest):
+    """Which of the user's symptoms are known side effects of their medicines.
+
+    Symptoms must be SIDER side-effect names (see GET /side-effects); upper/lower
+    case does not matter. Medicine names may have small spelling mistakes.
+
+    For each symptom the answer lists the medicines that have it on their label,
+    with the label frequency and the number of openFDA reports (null if openFDA
+    could not be reached). `known_term: false` means the symptom is not a SIDER
+    side-effect name at all.
+    """
+    return check(request.medicines, request.symptoms)
 
 
 @app.get("/side-effects")
