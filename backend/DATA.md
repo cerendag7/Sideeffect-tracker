@@ -12,6 +12,25 @@ python backend/scripts/download_sider.py
 
 They go to `backend/data/`, which is not stored in git.
 
+Then build the SQLite database and try it (second command from the `backend` folder):
+
+```
+python backend/scripts/build_db.py
+python -m app.sider aspirin
+```
+
+## Database: `backend/data/sider.db`
+
+| Table | Rows | Columns |
+|---|---|---|
+| `drugs` | 1,331 | `id` (STITCH flat id), `name` |
+| `side_effects` | 4,190 | `id` (UMLS id of the MedDRA PT), `name` |
+| `drug_side_effects` | 136,264 | `drug_id`, `side_effect_id`, `freq_text`, `freq_lower`, `freq_upper` |
+
+56,010 of the pairs have a frequency; for the rest the label gives none
+(aspirin, for example, has 70 side effects and no frequencies).
+`app/sider.py` has `get_side_effects(drug_name)`, which returns them most frequent first.
+
 ## Where the files come from
 
 The official site `sideeffects.embl.de` was unreachable in December 2026, so:
