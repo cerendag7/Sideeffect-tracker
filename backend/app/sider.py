@@ -6,9 +6,23 @@ Try it from the backend folder:
 
 import sqlite3
 import sys
+from functools import lru_cache
 from pathlib import Path
 
+from rapidfuzz import fuzz, process
+
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "sider.db"
+
+# A misspelled name is accepted only if it is at least this similar (0-100).
+# 85 lets "aspirn" -> "aspirin" and "ibuprofin" -> "ibuprofen" through,
+# but not "pain" -> "pamine" (80).
+MATCH_CUTOFF = 85
+SUGGEST_CUTOFF = 60  # below MATCH_CUTOFF but above this: offered as "did you mean"
+
+# Names people use that SIDER stores under another name.
+ALIASES = {
+    "paracetamol": "acetaminophen",
+}
 
 QUERY = """
 SELECT se.name,
@@ -20,6 +34,46 @@ JOIN drug_side_effects AS dse ON dse.drug_id = d.id
 JOIN side_effects      AS se  ON se.id = dse.side_effect_id
 WHERE d.name = ?
 """
+
+
+@lru_cache
+def get_drug_names(db_path=DB_PATH):
+    """All drug names in the database, A-Z. Read once, then kept in memory."""
+    with sqlite3.connect(db_path) as con:
+        return tuple(row[0] for row in con.execute("SELECT DISTINCT name FROM drugs ORDER BY name"))
+
+
+@lru_cache
+def get_side_effect_names(db_path=DB_PATH):
+    """All side-effect names in the database, A-Z (for symptom matching)."""
+    with sqlite3.connect(db_path) as con:
+        return tuple(row[0] for row in con.execute("SELECT name FROM side_effects ORDER BY name"))
+
+
+def find_drug(drug_name, db_path=DB_PATH):
+    """Find the database name for what the user typed.
+
+    Upper/lower case and extra spaces do not matter, and small spelling
+    mistakes are fixed with fuzzy matching (rapidfuzz):
+        "Aspirin " -> "aspirin",  "ibuprofin" -> "ibuprofen"
+
+    Returns (name, suggestions):
+        name        the matched drug name, or None if nothing is close enough
+        suggestions up to 3 similar names when there is no match
+    """
+    query = " ".join(drug_name.lower().split())
+    query = ALIASES.get(query, query)
+    names = get_drug_names(db_path)
+
+    if query in names:
+        return query, []
+
+    best = process.extractOne(query, names, scorer=fuzz.ratio, score_cutoff=MATCH_CUTOFF)
+    if best:
+        return best[0], []
+
+    close = process.extract(query, names, scorer=fuzz.ratio, limit=3, score_cutoff=SUGGEST_CUTOFF)
+    return None, [name for name, _score, _index in close]
 
 
 def get_side_effects(drug_name, db_path=DB_PATH):
@@ -60,11 +114,13 @@ def main():
     if len(sys.argv) < 2:
         print("usage: python -m app.sider <drug name>")
         return
-    drug_name = " ".join(sys.argv[1:])
-    side_effects = get_side_effects(drug_name)
-    if not side_effects:
-        print(f"'{drug_name}' not found")
+    typed = " ".join(sys.argv[1:])
+    drug_name, suggestions = find_drug(typed)
+    if drug_name is None:
+        hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
+        print(f"'{typed}' not found.{hint}")
         return
+    side_effects = get_side_effects(drug_name)
     print(f"{drug_name}: {len(side_effects)} side effects")
     for item in side_effects:
         print(f"  {item['side_effect']:<40} {item['frequency'] or '-'}")
