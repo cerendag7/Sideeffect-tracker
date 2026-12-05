@@ -1,0 +1,29 @@
+{
+  "notes": [
+    {"id": 1, "note": "My head is spinning every time I stand up.", "expected": ["Dizziness"]},
+    {"id": 2, "note": "I feel dizzy and my stomach hurts.", "expected": ["Dizziness", "Abdominal pain"]},
+    {"id": 3, "note": "Felt queasy all morning and finally threw up after lunch.", "expected": ["Nausea", "Vomiting"]},
+    {"id": 4, "note": "Terrible headache behind my eyes since noon.", "expected": ["Headache"]},
+    {"id": 5, "note": "Wide awake all night, could not sleep a wink.", "expected": ["Insomnia"]},
+    {"id": 6, "note": "So drowsy at work I could barely keep my eyes open.", "expected": ["Somnolence"]},
+    {"id": 7, "note": "Heart pounding fast while just sitting on the couch.", "expected": ["Palpitations"]},
+    {"id": 8, "note": "Skin broke out in itchy red hives on my chest.", "expected": ["Pruritus", "Urticaria"]},
+    {"id": 9, "note": "Mouth feels like cotton no matter how much water I drink.", "expected": ["Dry mouth"]},
+    {"id": 10, "note": "Running to the bathroom with watery diarrhea all day.", "expected": ["Diarrhoea"]},
+    {"id": 11, "note": "Haven't been able to go to the bathroom in three days, very constipated.", "expected": ["Constipation"]},
+    {"id": 12, "note": "Zero appetite today, nothing sounds good to eat.", "expected": ["Decreased appetite"]},
+    {"id": 13, "note": "My muscles ache like I ran a marathon and my knees hurt.", "expected": ["Myalgia", "Arthralgia"]},
+    {"id": 14, "note": "Woke up drenched in sweat in the middle of the night.", "expected": ["Night sweats"]},
+    {"id": 15, "note": "Slight tremor in my fingers when holding my coffee cup.", "expected": ["Tremor"]},
+    {"id": 16, "note": "Getting out of breath just walking up one flight of stairs.", "expected": ["Dyspnoea"]},
+    {"id": 17, "note": "Ankles look puffy and swollen by evening.", "expected": ["Oedema peripheral"]},
+    {"id": 18, "note": "Strong burning heartburn after taking the evening tablet.", "expected": ["Dyspepsia"]},
+    {"id": 19, "note": "High-pitched ringing in my left ear since yesterday.", "expected": ["Tinnitus"]},
+    {"id": 20, "note": "Eyes feel blurry when looking at my phone screen.", "expected": ["Vision blurred"]},
+    {"id": 21, "note": "Feeling down and unusually sad all afternoon.", "expected": ["Depressed mood"]},
+    {"id": 22, "note": "Sharp lower back pain started an hour after my dose.", "expected": ["Back pain"]},
+    {"id": 23, "note": "No side effects at all today, slept great and no headache.", "expected": []},
+    {"id": 24, "note": "Just took my morning aspirin with a glass of water.", "expected": []},
+    {"id": 25, "note": "   ", "expected": []}
+  ]
+}
