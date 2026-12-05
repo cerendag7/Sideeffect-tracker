@@ -5,7 +5,7 @@ Each student works on their own branch. Work reaches `main` only through a pull 
 | Branch | Who | Folder |
 |---|---|---|
 | `backend/student1` | Student 1 — Backend | `backend/` (except the files below) |
-| `llm/student2` | Student 2 — Symptom detection | `backend/app/symptoms.py`, `backend/scripts/gemini_*.py`, `backend/tests/test_symptoms.py`, `backend/tests/test_notes.json` |
+| `student2-symptoms` | Student 2 — Symptom detection | `backend/app/symptoms.py`, `backend/scripts/gemini_*.py`, `backend/tests/test_symptoms.py`, `backend/tests/test_notes.json` |
 | `mobile/student3` | Student 3 — Mobile app | `mobile/` |
 | `main` | everyone, through pull requests only | — |
 
@@ -16,7 +16,7 @@ and merging is easy. If you need a change in someone else's files, ask them firs
 
 ```
 git fetch origin
-git switch <your branch>          # e.g. git switch llm/student2
+git switch <your branch>          # e.g. git switch student2-symptoms
 ```
 
 ## Every work session
