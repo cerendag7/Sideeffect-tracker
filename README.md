@@ -20,7 +20,7 @@ Mobile app (Flutter)                         Backend (Python, FastAPI)
 | Folder | Part | Owner | Branch |
 |---|---|---|---|
 | [`backend/`](backend/) | Database (SIDER → SQLite), openFDA, REST API | Student 1 | `backend/student1` |
-| [`backend/app/symptoms.py`](backend/app/symptoms.py) and its scripts/tests | Symptom extraction from diary notes (Gemini) | Student 2 | `llm/student2` |
+| [`backend/app/symptoms.py`](backend/app/symptoms.py) and its scripts/tests | Symptom extraction from diary notes (Gemini) | Student 2 | `student2-symptoms` |
 | [`mobile/`](mobile/) | Flutter app: medicine list, diary, report, alert rules | Student 3 | `mobile/student3` |
 
 Each student works on their own branch; work reaches `main` through pull requests.
