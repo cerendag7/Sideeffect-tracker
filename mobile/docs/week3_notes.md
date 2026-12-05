@@ -3,6 +3,7 @@
 ## Ne yapıldı
 - Daily Diary: kısa not yaz → tarih ve saatle kaydet → geçmiş notlar (en yeni üstte).
 - Notlar cihazda saklanır; uygulama kapatılıp açılınca tarihleriyle geri gelir.
+- Her notun yanındaki çöp kutusu ikonuyla not silinebilir; cihazdaki kayıt da güncellenir.
 
 ## Dosyalar ve nedenleri
 | Dosya | Neden |
@@ -48,6 +49,7 @@ flutter run
 | Diary sekmesi → boş alanla **Save note** | "Please write a note first." uyarısı. |
 | "Headache after lunch" yaz → **Save note** | Not listede en üstte, altında tarih ve saat. |
 | 2. bir not ekle | Yeni not en üstte. |
+| Bir notun yanındaki çöp kutusu ikonu | Not listeden silinir. Uygulamayı kapatıp açınca da geri gelmez. |
 | Uygulamayı tamamen kapat (son uygulamalar ekranından kaydırarak) → tekrar aç → Diary | Notlar aynı tarih/saatlerle yerinde. |
 
 Not: Terminaldeki `flutter run` oturumunu `q` ile kapatıp yeniden `flutter run` demek de aynı testi yapar. Uygulamayı **silip yeniden yüklemek** ise veriyi siler — bu beklenen davranıştır.

@@ -62,4 +62,29 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList(DiaryStorage.storageKey)!.length, 2);
   });
+
+  testWidgets('A note can be deleted and stays deleted', (tester) async {
+    final saved = DiaryEntry(
+      text: 'Slept badly',
+      createdAt: DateTime(2026, 12, 4, 22, 10),
+    );
+    SharedPreferences.setMockInitialValues({
+      DiaryStorage.storageKey: [jsonEncode(saved.toJson())],
+    });
+
+    await tester.pumpWidget(const SideEffectTrackerApp());
+    await tester.tap(find.text('Diary'));
+    await tester.pumpAndSettle();
+    expect(find.text('Slept badly'), findsOneWidget);
+
+    // Sil -> listeden kaybolur.
+    await tester.tap(find.byTooltip('Delete note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Slept badly'), findsNothing);
+    expect(find.text('No notes yet.'), findsOneWidget);
+
+    // Cihazdaki kayıt da silinmiş olmalı.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(DiaryStorage.storageKey), isEmpty);
+  });
 }

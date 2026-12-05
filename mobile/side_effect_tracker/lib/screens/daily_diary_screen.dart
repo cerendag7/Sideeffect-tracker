@@ -58,6 +58,14 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
     await _storage.saveEntries(_entries);
   }
 
+  /// Seçilen notu listeden siler ve cihazdaki kaydı günceller.
+  Future<void> _deleteEntry(DiaryEntry entry) async {
+    setState(() {
+      _entries = _entries.where((e) => e != entry).toList();
+    });
+    await _storage.saveEntries(_entries);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Tek bir ListView: klavye açılınca küçük ekranda taşma (overflow) olmaz.
@@ -107,6 +115,11 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
             leading: const Icon(Icons.note_alt_outlined),
             title: Text(entry.text),
             subtitle: Text(formatDateTime(entry.createdAt)),
+            trailing: IconButton(
+              tooltip: 'Delete note',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteEntry(entry),
+            ),
           ),
         ),
     ];
