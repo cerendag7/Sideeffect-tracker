@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:side_effect_tracker/app.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
 
 void main() {
+  // Diary ekranı açılışta cihaz deposunu okur; testte sahte (boş) depo kullan.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('Medicine list: add, block duplicate, delete', (tester) async {
     await tester.pumpWidget(const SideEffectTrackerApp());
 

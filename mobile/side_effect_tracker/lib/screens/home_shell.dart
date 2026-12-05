@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:side_effect_tracker/screens/daily_diary_screen.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
 import 'package:side_effect_tracker/screens/placeholder_screen.dart';
 
@@ -17,10 +18,7 @@ class _HomeShellState extends State<HomeShell> {
   // sekme değişince eklenen ilaçlar veya yazılan metin kaybolmaz.
   static const List<Widget> _screens = [
     MedicineListScreen(),
-    PlaceholderScreen(
-      title: 'Daily Diary',
-      message: 'Daily Diary screen - coming in week 3.',
-    ),
+    DailyDiaryScreen(),
     PlaceholderScreen(
       title: 'Side-Effect Report',
       message: 'Side-Effect Report screen - coming in week 4.',
