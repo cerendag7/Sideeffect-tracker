@@ -4,3 +4,4 @@ rapidfuzz
 requests
 pytest
 httpx
+google-genai
