@@ -29,12 +29,15 @@ mobile/
 ```
 
 ## Çalıştırma
+Ayrıntılı, adım adım rehber (APK ile kurulum, kaynak koddan çalıştırma, Chrome, sık sorunlar): [docs/how_to_run.md](docs/how_to_run.md)
+
+Kısa özet:
 ```
 cd mobile/side_effect_tracker
 flutter pub get
 flutter test
 flutter run
 ```
-Backend veya semptom çıkarma modülü gerekmez: ilaç listesi bellekte, günlük cihazda, rapor örnek veriyle çalışır.
+Backend veya semptom çıkarma modülü gerekmez: ilaç listesi ve günlük cihazda saklanır, rapor örnek veriyle çalışır.
 
 > Eğitim amaçlı prototiptir; tıbbi tavsiye değildir.
