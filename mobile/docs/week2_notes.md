@@ -14,9 +14,11 @@
 | `lib/screens/home_shell.dart` | Alt menü ve ekranlar arası geçiş. |
 | `lib/screens/medicine_list_screen.dart` | Sadece arayüz: TextField, buton, liste. |
 | `lib/logic/medicine_store.dart` | Kurallar (boş ad, tekrar kontrolü) arayüzden ayrı, saf Dart. |
+| `lib/data/medicine_storage.dart` | İlaç listesini cihazda saklar (`shared_preferences`); uygulama kapanıp açılınca ilaçlar geri gelir. |
 | `lib/screens/placeholder_screen.dart` | Henüz yazılmamış ekranlar için geçici sayfa. |
 | `test/medicine_store_test.dart` | Kuralların birim testleri. |
 | `test/widget_test.dart` | Ekranda ekle → tekrar engelle → sil akışı. |
+| `test/medicine_persistence_test.dart` | İlaçların cihazda saklandığını ve açılışta geri geldiğini test eder. |
 
 ## Widget seçimleri
 - **NavigationBar + IndexedStack**: 3 sabit ekran için en sade geçiş. IndexedStack ekranları bellekte tuttuğu için sekme değişince liste kaybolmaz.
@@ -25,7 +27,7 @@
 - **StatefulWidget**: Liste sadece bu ekranda kullanıldığı için Provider gibi ek bir paket gerekmedi.
 
 ## Veri nerede tutuluyor?
-`MedicineStore` içindeki bir `List<String>` — bellekte. Uygulama kapanınca silinir (bu hafta için yeterli, 5. haftada backend'den gelecek).
+Çalışırken `MedicineStore` içindeki bir `List<String>` (bellek). Her ekleme ve silmeden sonra liste `MedicineStorage` ile cihaza yazılır (`shared_preferences`, `medicines` anahtarı). Uygulama açılırken `initState()` içinde okunur ve `MedicineStore.add()` ile listeye konur, böylece boş ad ve tekrar kuralları yüklerken de geçerli olur. Backend gerekmez; 5. haftada gerçek ilaç verisi backend'den gelecek.
 
 ## Tekrar kontrolü nasıl çalışıyor?
 `MedicineStore.normalize()` adı `trim()` → `toLowerCase()` → çoklu boşluğu teke indirme işlemlerinden geçirir. Yeni ad ile listedeki her ad bu anahtarla karşılaştırılır. Listede ise kullanıcının yazdığı ilk biçim (`Aspirin`) saklanır.
@@ -46,4 +48,5 @@ flutter run
 | `Aspirin` yaz → **Add** | Listede "Aspirin" görünür, alan temizlenir. |
 | `aspirin` yaz → **Add** | "This medicine is already in the list." — liste değişmez. |
 | Çöp kutusu ikonu | Aspirin listeden silinir. |
-| Alt menüde Diary / Report | Geçici sayfalar açılır; Medicines'e dönünce liste yerinde. |
+| Alt menüde Diary / Report, sonra Medicines | Liste yerinde. |
+| Uygulamayı tamamen kapat ve tekrar aç | İlaçlar yerinde. |

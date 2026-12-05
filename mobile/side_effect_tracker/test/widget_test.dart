@@ -10,6 +10,8 @@ void main() {
 
   testWidgets('Medicine list: add, block duplicate, delete', (tester) async {
     await tester.pumpWidget(const SideEffectTrackerApp());
+    // Açılışta kayıtlı ilaçlar okunur; bitmesini bekle.
+    await tester.pumpAndSettle();
 
     final input = find.byKey(const Key('medicineInput'));
     final addButton = find.byKey(const Key('addMedicineButton'));

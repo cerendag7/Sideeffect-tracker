@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 
 /// İlaç adı girme, listeye ekleme ve listeden silme ekranı.
-/// Veri şimdilik bellekte (MedicineStore); backend bağlantısı 5. haftada.
+/// Kurallar MedicineStore'da, cihazda saklama MedicineStorage'da.
+/// Backend bağlantısı 5. haftada.
 class MedicineListScreen extends StatefulWidget {
   const MedicineListScreen({super.key});
 
@@ -12,13 +14,31 @@ class MedicineListScreen extends StatefulWidget {
 
 class _MedicineListScreenState extends State<MedicineListScreen> {
   final MedicineStore _store = MedicineStore();
+  final MedicineStorage _storage = MedicineStorage();
   final TextEditingController _controller = TextEditingController();
   String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMedicines(); // Ekran ilk açıldığında kayıtlı ilaçları cihazdan oku.
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadMedicines() async {
+    final saved = await _storage.loadMedicines();
+    if (!mounted) return; // Okuma bitmeden ekran kapandıysa setState yapma.
+    setState(() {
+      // add() kullanıyoruz: aynı kurallar (boş ad, tekrar) yüklerken de geçerli.
+      for (final name in saved) {
+        _store.add(name);
+      }
+    });
   }
 
   void _addMedicine() {
@@ -34,10 +54,14 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
           _errorText = 'This medicine is already in the list.';
       }
     });
+    if (result == AddMedicineResult.added) {
+      _storage.saveMedicines(_store.medicines); // Cihaza kaydet.
+    }
   }
 
   void _removeMedicine(String name) {
     setState(() => _store.remove(name));
+    _storage.saveMedicines(_store.medicines); // Cihazdaki kaydı da güncelle.
   }
 
   @override
