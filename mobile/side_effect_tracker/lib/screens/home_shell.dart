@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/screens/daily_diary_screen.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
-import 'package:side_effect_tracker/screens/placeholder_screen.dart';
+import 'package:side_effect_tracker/screens/side_effect_report_screen.dart';
 
 /// Alt menülü ana iskelet: 3 ekran arasında geçişi yönetir.
 class HomeShell extends StatefulWidget {
@@ -19,10 +19,7 @@ class _HomeShellState extends State<HomeShell> {
   static const List<Widget> _screens = [
     MedicineListScreen(),
     DailyDiaryScreen(),
-    PlaceholderScreen(
-      title: 'Side-Effect Report',
-      message: 'Side-Effect Report screen - coming in week 4.',
-    ),
+    SideEffectReportScreen(),
   ];
 
   @override
