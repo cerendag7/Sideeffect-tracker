@@ -78,6 +78,38 @@ def test_two_forms_of_one_drug_keep_the_higher_frequency():
     assert nausea["freq_upper"] == 0.21
 
 
+# ---------- SIDER + OnSIDES together ----------
+
+def test_drug_only_in_onsides_is_found_with_boxed_warning():
+    data = client.get("/drugs/warfarin/side-effects").json()
+    assert data["drug"] == "warfarin"
+    haemorrhage, nausea = data["side_effects"]  # no frequencies -> A-Z
+    assert haemorrhage["side_effect"] == "Haemorrhage"
+    assert haemorrhage["boxed_warning"] is True
+    assert haemorrhage["sources"] == ["OnSIDES"]
+    assert nausea["boxed_warning"] is False
+
+
+def test_drug_in_both_sources_is_one_merged_list():
+    items = client.get("/drugs/ibuprofen/side-effects").json()["side_effects"]
+    dizziness, nausea = items
+    # SIDER gives the frequency, OnSIDES has no frequency: the SIDER one is kept
+    assert dizziness["frequency"] == "1%"
+    assert dizziness["sources"] == ["OnSIDES", "SIDER"]
+    assert nausea["frequency"] is None
+    assert nausea["sources"] == ["OnSIDES"]
+
+
+def test_sider_only_drug_has_no_boxed_warning():
+    items = client.get("/drugs/omeprazole/side-effects").json()["side_effects"]
+    assert all(item["boxed_warning"] is False for item in items)
+    assert all(item["sources"] == ["SIDER"] for item in items)
+
+
+def test_drug_names_are_not_repeated_when_in_both_sources():
+    assert client.get("/drugs", params={"search": "ibu"}).json() == ["ibuprofen"]
+
+
 def test_unknown_drug_returns_404_with_suggestions():
     response = client.get("/drugs/insulin/side-effects")
     assert response.status_code == 404
@@ -97,6 +129,7 @@ def test_side_effect_names_are_listed_a_to_z():
         "Abdominal pain",
         "Diarrhoea",
         "Dizziness",
+        "Haemorrhage",
         "Headache",
         "Nausea",
     ]
@@ -130,6 +163,14 @@ def test_check_finds_known_side_effects():
     assert sad["known_term"] is False
     assert sad["is_known_side_effect"] is False
     assert sad["matches"] == []
+
+
+def test_check_match_shows_boxed_warning():
+    result = client.post("/check", json={"medicines": ["warfarin"], "symptoms": ["haemorrhage"]}).json()
+    (match,) = result["results"][0]["matches"]
+    assert match["drug"] == "warfarin"
+    assert match["boxed_warning"] is True
+    assert match["frequency"] is None
 
 
 def test_check_symptom_that_is_a_term_but_not_a_side_effect_of_these_drugs():

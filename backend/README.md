@@ -1,7 +1,7 @@
 # SideEffect Tracker — Backend
 
 REST API that answers: *are the symptoms in my diary known side effects of my medicines?*
-Data: SIDER 4.1 (drug labels) and openFDA (adverse-event reports). See [DATA.md](DATA.md).
+Data: SIDER 4.1 and OnSIDES v3.1.1 (side effects on drug labels) and openFDA (adverse-event reports). See [DATA.md](DATA.md).
 
 > Educational prototype, not medical advice.
 
@@ -14,6 +14,7 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows (macOS/Linux: source .venv/bin/activate)
 pip install -r backend/requirements.txt
 python backend/scripts/download_sider.py
+python backend/scripts/download_onsides.py
 python backend/scripts/build_db.py
 ```
 
@@ -49,7 +50,7 @@ so they need no data files, no keys and no internet.
 ## Endpoints
 
 Drug names: upper/lower case and small spelling mistakes are accepted (`Aspirn` → `aspirin`).
-Symptom names: must be SIDER side-effect names (from `GET /side-effects`); case does not matter.
+Symptom names: must be side-effect names from our database (from `GET /side-effects`); case does not matter.
 
 ### `GET /drugs?search=asp&limit=20`
 
@@ -61,15 +62,18 @@ Drug names starting with `search`, for the medicine search box.
 
 ### `GET /drugs/{name}/side-effects`
 
-Known side effects of one drug, most frequent first. `frequency` fields are `null` when the label gives none.
+Known side effects of one drug (SIDER and OnSIDES merged), most frequent first. `frequency` fields are `null` when the label gives none
+(OnSIDES has no frequencies). `boxed_warning` is `true` when the side effect is in the label's boxed warning, the most serious kind.
+`sources` says which database lists it.
 
 ```json
 {
   "query": "Aspirn",
   "drug": "aspirin",
-  "count": 70,
+  "count": 87,
   "side_effects": [
-    {"side_effect": "Acidosis", "frequency": null, "freq_lower": null, "freq_upper": null}
+    {"side_effect": "Acidosis", "frequency": null, "freq_lower": null, "freq_upper": null,
+     "boxed_warning": false, "sources": ["SIDER"]}
   ]
 }
 ```
@@ -110,11 +114,11 @@ Response:
   "results": [
     {"symptom": "Nausea", "known_term": true, "is_known_side_effect": true,
      "matches": [
-       {"drug": "aspirin", "frequency": null, "freq_lower": null, "freq_upper": null, "fda_reports": 28623},
-       {"drug": "omeprazole", "frequency": "common", "freq_lower": 0.01, "freq_upper": 1.0, "fda_reports": 22280}
+       {"drug": "aspirin", "frequency": null, "freq_lower": null, "freq_upper": null, "boxed_warning": false, "fda_reports": 28623},
+       {"drug": "omeprazole", "frequency": "common", "freq_lower": 0.01, "freq_upper": 1.0, "boxed_warning": false, "fda_reports": 22280}
      ]},
     {"symptom": "Headache", "known_term": true, "is_known_side_effect": true,
-     "matches": [{"drug": "omeprazole", "frequency": "common", "freq_lower": 0.01, "freq_upper": 1.0, "fda_reports": 16742}]},
+     "matches": [{"drug": "omeprazole", "frequency": "common", "freq_lower": 0.01, "freq_upper": 1.0, "boxed_warning": false, "fda_reports": 16742}]},
     {"symptom": "I feel sad", "known_term": false, "is_known_side_effect": false, "matches": []}
   ]
 }
@@ -122,10 +126,11 @@ Response:
 
 | Field | Meaning |
 |---|---|
-| `known_term` | `false`: the symptom is not a SIDER side-effect name (map it with `GET /side-effects` first) |
+| `known_term` | `false`: the symptom is not a side-effect name in our database (map it with `GET /side-effects` first) |
 | `is_known_side_effect` | at least one of the medicines lists this symptom on its label |
 | `frequency` | as on the label: `"21%"`, `"common"`, `"rare"`, `"postmarketing"`, … or `null` |
 | `freq_lower`, `freq_upper` | the same as numbers from 0 to 1 |
+| `boxed_warning` | `true`: in the boxed warning of this drug's label (OnSIDES), the app should show it as serious |
 | `fda_reports` | FDA reports mentioning this drug and this reaction; `null` if openFDA was unreachable. A report can list several drugs, so this is not proof of cause. |
 
 The first `/check` for a new drug–symptom pair takes 1–4 seconds (openFDA); answers are cached in `data/openfda_cache.db`.
@@ -133,7 +138,7 @@ The first `/check` for a new drug–symptom pair takes 1–4 seconds (openFDA); 
 ### `POST /report`
 
 The full app flow: a diary note goes in, the report comes out. The symptoms in the note are found
-with Student 2's `extract_symptoms` (Gemini, then matched to SIDER names), then checked exactly like `POST /check`.
+with Student 2's `extract_symptoms` (Gemini, then matched to our side-effect names), then checked exactly like `POST /check`.
 
 Request:
 
@@ -156,8 +161,8 @@ Response: the same fields as `POST /check`, plus `note`:
   "medicines": [...], "unknown_medicines": [...],
   "results": [
     {"symptom": "Dizziness", "known_term": true, "is_known_side_effect": true,
-     "matches": [{"drug": "omeprazole", "frequency": "2.8%", "freq_lower": 0.028, "freq_upper": 0.028, "fda_reports": 14188},
-                 {"drug": "aspirin", "frequency": null, "freq_lower": null, "freq_upper": null, "fda_reports": 23326}]}
+     "matches": [{"drug": "omeprazole", "frequency": "2.8%", "freq_lower": 0.028, "freq_upper": 0.028, "boxed_warning": false, "fda_reports": 14188},
+                 {"drug": "aspirin", "frequency": null, "freq_lower": null, "freq_upper": null, "boxed_warning": false, "fda_reports": 23326}]}
   ]
 }
 ```
@@ -165,8 +170,8 @@ Response: the same fields as `POST /check`, plus `note`:
 | Field | Meaning |
 |---|---|
 | `note.method` | `"gemini"`, or `"dictionary"` when Gemini could not be used (no key, network, quota, bad answer) and simple keyword matching was used instead |
-| `note.symptoms` | SIDER side-effect names found in the note; negated ones ("no rash") are left out |
-| `note.unmatched` | symptoms Gemini found that are not SIDER names (not checked) |
+| `note.symptoms` | side-effect names found in the note; negated ones ("no rash") are left out |
+| `note.unmatched` | symptoms Gemini found that are not in our side-effect list (not checked) |
 | `note.warning` | why the fallback was used; `null` normally |
 
 Empty note → **400** `{"detail": {"message": "Diary note is empty."}}`.
@@ -185,11 +190,13 @@ Empty note → **400** `{"detail": {"message": "Diary note is empty."}}`.
 | File | What it does |
 |---|---|
 | `app/main.py` | FastAPI endpoints |
-| `app/sider.py` | SIDER database queries, fuzzy drug name matching |
+| `app/sider.py` | database queries (SIDER + OnSIDES merged by name), fuzzy drug name matching |
 | `app/openfda.py` | openFDA report counts with cache |
 | `app/check.py` | medicines + symptoms → known side effects |
 | `app/report.py` | diary note → symptoms (Student 2's module) → report |
 | `app/symptoms.py` | symptom extraction with Gemini (Student 2) |
 | `scripts/download_sider.py` | downloads SIDER, rebuilds drug names from PubChem |
-| `scripts/build_db.py` | builds `data/sider.db` |
-| `tests/` | `test_api.py`, `test_openfda.py` (backend), `test_symptoms.py` (Student 2) |
+| `scripts/download_onsides.py` | downloads the OnSIDES data release |
+| `scripts/build_db.py` | builds `data/sider.db` from SIDER and OnSIDES |
+| `scripts/meddra_synonyms.py` | maps OnSIDES terms ("Bleeding") to MedDRA preferred terms ("Haemorrhage") |
+| `tests/` | `test_api.py`, `test_openfda.py`, `test_meddra_synonyms.py` (backend), `test_symptoms.py` (Student 2) |

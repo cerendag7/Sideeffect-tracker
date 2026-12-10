@@ -3,7 +3,7 @@
     check(["aspirin", "omeprazole"], ["Nausea", "Headache"])
 
 For every symptom we look at every medicine: if the symptom is on that
-medicine's SIDER list, we add a match with the label frequency and the number
+medicine's side-effect list (SIDER + OnSIDES), we add a match with the label frequency and the number
 of openFDA reports.
 """
 
@@ -47,11 +47,12 @@ def check(medicines, symptoms):
                     "frequency": item["frequency"],
                     "freq_lower": item["freq_lower"],
                     "freq_upper": item["freq_upper"],
+                    "boxed_warning": item["boxed_warning"],
                     "fda_reports": None,  # filled in step 4
                 })
         results.append({
             "symptom": known_terms.get(key, symptom.strip()),
-            "known_term": key in known_terms,  # False: not a SIDER side-effect name at all
+            "known_term": key in known_terms,  # False: not a side-effect name in our database at all
             "is_known_side_effect": bool(matches),
             "matches": matches,
         })
