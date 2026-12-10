@@ -5,6 +5,7 @@ Try it from the backend folder:
 """
 
 import sqlite3
+from contextlib import closing
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -36,21 +37,44 @@ WHERE d.name = ?
 """
 
 
+class DatabaseMissing(RuntimeError):
+    """sider.db has not been built yet."""
+
+
+def _connect(db_path=None):
+    """Open the database. db_path=None means DB_PATH (tests point DB_PATH at a small test database)."""
+    path = Path(db_path or DB_PATH)
+    if not path.exists():
+        # sqlite3.connect would silently create an empty file instead
+        raise DatabaseMissing(
+            f"{path} not found. Run scripts/download_sider.py and scripts/build_db.py first."
+        )
+    return sqlite3.connect(path)
+
+
 @lru_cache
-def get_drug_names(db_path=DB_PATH):
-    """All drug names in the database, A-Z. Read once, then kept in memory."""
-    with sqlite3.connect(db_path) as con:
+def _drug_names(db_path):
+    with closing(_connect(db_path)) as con:
         return tuple(row[0] for row in con.execute("SELECT DISTINCT name FROM drugs ORDER BY name"))
 
 
 @lru_cache
-def get_side_effect_names(db_path=DB_PATH):
-    """All side-effect names in the database, A-Z (for symptom matching)."""
-    with sqlite3.connect(db_path) as con:
+def _side_effect_names(db_path):
+    with closing(_connect(db_path)) as con:
         return tuple(row[0] for row in con.execute("SELECT name FROM side_effects ORDER BY name"))
 
 
-def find_drug(drug_name, db_path=DB_PATH):
+def get_drug_names(db_path=None):
+    """All drug names in the database, A-Z. Read once, then kept in memory."""
+    return _drug_names(str(db_path or DB_PATH))
+
+
+def get_side_effect_names(db_path=None):
+    """All side-effect names in the database, A-Z (for symptom matching)."""
+    return _side_effect_names(str(db_path or DB_PATH))
+
+
+def find_drug(drug_name, db_path=None):
     """Find the database name for what the user typed.
 
     Upper/lower case and extra spaces do not matter, and small spelling
@@ -76,7 +100,7 @@ def find_drug(drug_name, db_path=DB_PATH):
     return None, [name for name, _score, _index in close]
 
 
-def get_side_effects(drug_name, db_path=DB_PATH):
+def get_side_effects(drug_name, db_path=None):
     """Return the known side effects of a drug, most frequent first.
 
     Each item is a dict:
@@ -89,7 +113,7 @@ def get_side_effects(drug_name, db_path=DB_PATH):
     higher frequency.
     """
     name = drug_name.strip().lower()
-    with sqlite3.connect(db_path) as con:
+    with closing(_connect(db_path)) as con:
         rows = con.execute(QUERY, (name,)).fetchall()
 
     merged = {}

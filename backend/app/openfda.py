@@ -23,6 +23,7 @@ Limits
 
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import requests
@@ -64,13 +65,13 @@ def _ask_openfda(drug_name, side_effect):
     return response.json()["meta"]["results"]["total"]
 
 
-def count_reports(drug_name, side_effect, cache_path=CACHE_PATH):
+def count_reports(drug_name, side_effect, cache_path=None):
     """Number of FDA reports for a drug and a side effect.
 
     Returns an int, or None when openFDA could not be reached (the API then
     still works, just without this number).
     """
-    with _connect(cache_path) as con:
+    with closing(_connect(cache_path or CACHE_PATH)) as con, con:
         row = con.execute(
             "SELECT reports FROM report_counts WHERE drug = ? AND side_effect = ?",
             (drug_name, side_effect),
@@ -81,6 +82,6 @@ def count_reports(drug_name, side_effect, cache_path=CACHE_PATH):
         reports = _ask_openfda(drug_name, side_effect)
         if reports is not None:  # do not cache failures
             con.execute(
-                "INSERT INTO report_counts VALUES (?, ?, ?)", (drug_name, side_effect, reports)
+                "INSERT OR REPLACE INTO report_counts VALUES (?, ?, ?)", (drug_name, side_effect, reports)
             )
         return reports
