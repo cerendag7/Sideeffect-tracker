@@ -10,16 +10,16 @@ are known side effects of the medicines they take.
 ```
 Mobile app (Flutter)                         Backend (Python, FastAPI)
   medicine list  ───────────────────────►  /drugs, /drugs/{name}/side-effects
-  daily diary note ──► symptom extraction (Gemini + rapidfuzz) ──► SIDER side-effect names
+  daily diary note ──► symptom extraction (Gemini + rapidfuzz) ──► MedDRA side-effect names
                                        └──►  POST /check  ──► known side effects,
-  side-effect report  ◄──────────────────     label frequency (SIDER), FDA report counts (openFDA)
+  side-effect report  ◄──────────────────     label frequency, boxed warnings, FDA report counts
 ```
 
 ## Repository
 
 | Folder | Part | Owner | Branch |
 |---|---|---|---|
-| [`backend/`](backend/) | Database (SIDER → SQLite), openFDA, REST API | Student 1 | `backend/student1` |
+| [`backend/`](backend/) | Database (SIDER + OnSIDES → SQLite), openFDA, REST API | Student 1 | `backend/student1` |
 | [`backend/app/symptoms.py`](backend/app/symptoms.py) and its scripts/tests | Symptom extraction from diary notes (Gemini) | Student 2 | `student2-symptoms` |
 | [`mobile/`](mobile/) | Flutter app: medicine list, diary, report, alert rules | Student 3 | `mobile/student3` |
 
@@ -35,6 +35,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Data sources
 
-- **SIDER 4.1** — side effects from drug labels (Kuhn et al., *Nucleic Acids Research* 2016). CC BY-NC-SA 4.0.
+- **SIDER 4.1** — side effects and their frequencies from drug labels (Kuhn et al., *Nucleic Acids Research* 2016). CC BY-NC-SA 4.0.
+- **OnSIDES v3.1.1** — side effects read from 41,000 US, EU, UK and Japanese drug labels by a language model, including boxed warnings (Tanaka et al., *Med* 2025). Newer drugs than SIDER. CC BY 4.0.
 - **openFDA** — adverse-event reports sent to the US FDA.
 - **PubChem** — drug names.

@@ -1,4 +1,5 @@
-"""Read side effects from the SIDER database (built by scripts/build_db.py).
+"""Read side effects from the database built by scripts/build_db.py
+(SIDER 4.1 + OnSIDES v3.1.1, see DATA.md).
 
 Try it from the backend folder:
     python -m app.sider aspirin
@@ -29,7 +30,9 @@ QUERY = """
 SELECT se.name,
        dse.freq_text,
        dse.freq_lower,
-       dse.freq_upper
+       dse.freq_upper,
+       dse.boxed_warning,
+       d.source
 FROM drugs AS d
 JOIN drug_side_effects AS dse ON dse.drug_id = d.id
 JOIN side_effects      AS se  ON se.id = dse.side_effect_id
@@ -47,7 +50,8 @@ def _connect(db_path=None):
     if not path.exists():
         # sqlite3.connect would silently create an empty file instead
         raise DatabaseMissing(
-            f"{path} not found. Run scripts/download_sider.py and scripts/build_db.py first."
+            f"{path} not found. Run scripts/download_sider.py, scripts/download_onsides.py "
+            "and scripts/build_db.py first."
         )
     return sqlite3.connect(path)
 
@@ -104,28 +108,36 @@ def get_side_effects(drug_name, db_path=None):
     """Return the known side effects of a drug, most frequent first.
 
     Each item is a dict:
-        {"side_effect": "Nausea", "frequency": "common", "freq_lower": 0.01, "freq_upper": 0.1}
-    Frequency values are None when the label gives no frequency.
+        {"side_effect": "Nausea", "frequency": "common", "freq_lower": 0.01,
+         "freq_upper": 0.1, "boxed_warning": False, "sources": ["OnSIDES", "SIDER"]}
+    Frequency values are None when the label gives no frequency (only SIDER
+    has frequencies). boxed_warning is True when an OnSIDES label lists the
+    side effect in its boxed warning, the most serious kind of warning.
     Returns an empty list if the drug is not in the database.
 
-    Some drug names belong to more than one SIDER id (e.g. two forms of omeprazole).
-    Their side effects are merged; for a side effect found twice we keep the
-    higher frequency.
+    One drug name can have several ids: two forms of omeprazole in SIDER, or
+    the same drug in both SIDER and OnSIDES. Their side effects are merged;
+    for a side effect found twice we keep the higher frequency.
     """
     name = drug_name.strip().lower()
     with closing(_connect(db_path)) as con:
         rows = con.execute(QUERY, (name,)).fetchall()
 
     merged = {}
-    for se_name, text, lower, upper in rows:
-        old = merged.get(se_name)
-        if old is None or (upper or 0) > (old["freq_upper"] or 0):
-            merged[se_name] = {
-                "side_effect": se_name,
-                "frequency": text,
-                "freq_lower": lower,
-                "freq_upper": upper,
-            }
+    for se_name, text, lower, upper, boxed, source in rows:
+        item = merged.setdefault(se_name, {
+            "side_effect": se_name,
+            "frequency": None,
+            "freq_lower": None,
+            "freq_upper": None,
+            "boxed_warning": False,
+            "sources": [],
+        })
+        if upper is not None and (item["freq_upper"] is None or upper > item["freq_upper"]):
+            item.update(frequency=text, freq_lower=lower, freq_upper=upper)
+        item["boxed_warning"] = item["boxed_warning"] or bool(boxed)
+        if source not in item["sources"]:
+            item["sources"] = sorted(item["sources"] + [source])
 
     # Known frequencies first (highest first), then the rest in A-Z order
     return sorted(
@@ -147,7 +159,9 @@ def main():
     side_effects = get_side_effects(drug_name)
     print(f"{drug_name}: {len(side_effects)} side effects")
     for item in side_effects:
-        print(f"  {item['side_effect']:<40} {item['frequency'] or '-'}")
+        boxed = "  BOXED WARNING" if item["boxed_warning"] else ""
+        print(f"  {item['side_effect']:<40} {item['frequency'] or '-':<15} "
+              f"{'+'.join(item['sources'])}{boxed}")
 
 
 if __name__ == "__main__":

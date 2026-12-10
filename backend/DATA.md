@@ -1,37 +1,99 @@
-# SIDER data notes
+# Data notes
 
-SIDER 4.1 (Side Effect Resource, Kuhn et al., *Nucleic Acids Research* 2016,
-doi:10.1093/nar/gkv1075) lists the side effects printed on drug labels.
-The data is from 2015. License: CC BY-NC-SA 4.0 (non-commercial, attribution).
+The side-effect database combines two sources of drug-label side effects:
 
-Get the files with:
+| | SIDER 4.1 | OnSIDES v3.1.1 |
+|---|---|---|
+| Paper | Kuhn et al., *Nucleic Acids Research* 2016 | Tanaka et al., *Med* 2025 |
+| Data from | 2015 | April 2025 |
+| How it was made | text mining of US labels | PubMedBERT language model on 41,119 US, EU, UK and Japanese labels |
+| Drugs we use | 1,331 (1,317 names) | 1,536 RxNorm ingredients |
+| Frequency ("common", "21%") | yes, for 56,010 pairs | no |
+| Boxed warning | no | yes (label section `BW`) |
+| License | CC BY-NC-SA 4.0 | CC BY 4.0 |
+
+Why both: SIDER alone could not find several common drugs (warfarin, levothyroxine,
+diclofenac, olanzapine, sildenafil have no usable name in it, and semaglutide was
+approved after 2015). OnSIDES alone has no frequencies and lists far fewer side
+effects per drug (on average 43 against SIDER's 103; atorvastatin: 25 against 209).
+Of 50 common drugs we tried, 42 are in SIDER by name and 49 in OnSIDES (the 50th,
+"insulin", is a family name; the app suggests "insulin aspart" etc.).
+
+Get the files and build the database:
 
 ```
 python backend/scripts/download_sider.py
-```
-
-They go to `backend/data/`, which is not stored in git.
-
-Then build the SQLite database and try it (second command from the `backend` folder):
-
-```
+python backend/scripts/download_onsides.py
 python backend/scripts/build_db.py
-python -m app.sider aspirin
+```
+
+They go to `backend/data/`, which is not stored in git. Try it from the `backend` folder:
+
+```
+python -m app.sider warfarin
 ```
 
 ## Database: `backend/data/sider.db`
 
+(The name stayed `sider.db` so the code that already used it keeps working.)
+
 | Table | Rows | Columns |
 |---|---|---|
-| `drugs` | 1,331 | `id` (STITCH flat id), `name` |
-| `side_effects` | 4,190 | `id` (UMLS id of the MedDRA PT), `name` |
-| `drug_side_effects` | 136,264 | `drug_id`, `side_effect_id`, `freq_text`, `freq_lower`, `freq_upper` |
+| `drugs` | 2,867 ids, 2,080 names | `id` (SIDER: STITCH flat id; OnSIDES: `RXN` + RxNorm id), `name`, `source` |
+| `side_effects` | 5,113 | `id` (SIDER: UMLS id; OnSIDES-only: `MDR` + MedDRA id), `name` (MedDRA preferred term) |
+| `drug_side_effects` | 201,990 | `drug_id`, `side_effect_id`, `freq_text`, `freq_lower`, `freq_upper`, `boxed_warning` |
 
-56,010 of the pairs have a frequency; for the rest the label gives none
-(aspirin, for example, has 70 side effects and no frequencies).
-`app/sider.py` has `get_side_effects(drug_name)`, which returns them most frequent first.
+- 136,264 pairs come from SIDER (56,010 with a frequency), 65,726 from OnSIDES (364 in a boxed warning).
+- 771 drug names are in both sources, 763 only in OnSIDES, the rest only in SIDER.
+- 923 side-effect names are only in OnSIDES.
 
-## Where the files come from
+A drug name can have several ids (two SIDER forms of omeprazole, or the same drug
+in SIDER and OnSIDES). `app/sider.py` merges them by name when it answers:
+`get_side_effects("ibuprofen")` gives one list, each side effect once, with the
+SIDER frequency when there is one, `boxed_warning` if any OnSIDES label has it in
+the boxed warning, and `sources` (`["OnSIDES", "SIDER"]`).
+
+## OnSIDES
+
+Release `onsides-v3.1.1.zip` from <https://github.com/tatonetti-lab/onsides/releases>
+(84.9 MB; the newer v3.2.x releases changed only code). `build_db.py` reads the CSV
+files straight from the zip.
+
+| File | What we use from it |
+|---|---|
+| `product_adverse_effect.csv` (6.9 million rows) | label id, `label_section` (`AR` adverse reactions, `WP` warnings and precautions, `BW` boxed warning, `NA` section not marked: EU/UK/JP), MedDRA id of the side effect |
+| `product_label.csv` | label id → source country (US 35,340, UK 2,874, JP 1,884, EU 1,021) |
+| `product_to_rxnorm.csv`, `vocab_rxnorm_ingredient_to_product.csv`, `vocab_rxnorm_ingredient.csv` | label → RxNorm product → ingredient name (`warfarin`) |
+| `vocab_meddra_adverse_effect.csv` | MedDRA id → name and term type (`PT` or `LLT`) |
+
+Choices:
+
+- **Single-ingredient labels only.** In a combination product (ibuprofen + famotidine)
+  we cannot tell which ingredient causes a side effect.
+- **All sections and countries.** A side effect found in any `BW` section gets `boxed_warning = 1`.
+- **Preferred terms only**, like SIDER. About a third of OnSIDES rows use a lowest-level
+  term (`LLT`). `scripts/meddra_synonyms.py` maps them by British spelling
+  ("Hemorrhage" → "Haemorrhage"), word order ("Peripheral neuropathy" →
+  "Neuropathy peripheral") and a hand-made list of about 100 synonyms
+  ("Bleeding" → "Haemorrhage", "Fever" → "Pyrexia"). The list was written from the
+  most common unmapped terms and every unmapped boxed-warning term; `build_db.py`
+  warns if a synonym points to a name that does not exist. The rest are skipped;
+  most of them are noise such as chemical symbols ("Cl", "Fe") or lab names ("Bilirubin").
+
+Known limits:
+
+- OnSIDES is made by a model, so it has mistakes. Example: ciprofloxacin's boxed
+  warning names the infections it should be kept for, and "Acute sinusitis" is
+  marked as a boxed-warning side effect. The OnSIDES authors say the data is for
+  research, not for patient care; our app is an educational prototype too.
+- OnSIDES lists fewer side effects per drug than SIDER, so a drug found only in OnSIDES has a short list (warfarin: 22).
+- Frequencies exist only for SIDER pairs.
+
+## SIDER
+
+SIDER 4.1 (Side Effect Resource) lists the side effects printed on drug labels.
+
+### Where the files come from
 
 The official site `sideeffects.embl.de` was unreachable in December 2026, so:
 
@@ -41,7 +103,7 @@ The official site `sideeffects.embl.de` was unreachable in December 2026, so:
 | `meddra_freq.tsv.gz` | Same archive |
 | `drug_names.tsv` | Not in the archive. Rebuilt from PubChem by our script (see below) |
 
-## Drug ids
+### Drug ids
 
 Every row starts with two STITCH ids:
 
@@ -50,7 +112,7 @@ Every row starts with two STITCH ids:
 - **stereo id** `CID0xxxxxxxx`: a specific form, often the salt that is sold
   (`CID000060822` = atorvastatin calcium).
 
-## `meddra_all_se.tsv.gz`: which drug has which side effect
+### `meddra_all_se.tsv.gz`: which drug has which side effect
 
 309,849 rows, no header.
 
@@ -68,7 +130,7 @@ Every label term appears as an `LLT` row and again as one or more `PT` rows.
 side effects), so "Abdominal cramps" and "Abdominal pain" both count as
 "Abdominal pain". Example: aspirin has 70 distinct PT side effects.
 
-## `meddra_freq.tsv.gz`: how often a side effect happens
+### `meddra_freq.tsv.gz`: how often a side effect happens
 
 291,632 rows, no header. Only some drug–side effect pairs have frequency information.
 
@@ -89,7 +151,7 @@ side effects), so "Abdominal cramps" and "Abdominal pain" both count as
 - One pair can have several rows (different trials or doses). We will keep one value per pair
   (the highest upper bound), so the report shows the worst case.
 
-## `drug_names.tsv`: drug names
+### `drug_names.tsv`: drug names
 
 Two columns: STITCH flat id, drug name (lower case). Example: `CID100002244	aspirin`.
 
