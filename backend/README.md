@@ -26,8 +26,25 @@ uvicorn app.main:app --reload
 
 Open <http://127.0.0.1:8000/docs> to try every endpoint in the browser.
 From the Android emulator the server is at `http://10.0.2.2:8000`.
+For a real phone on the same Wi-Fi, start it with `uvicorn app.main:app --host 0.0.0.0` and use the computer's IP address.
 
-Optional: set `OPENFDA_API_KEY` (free at open.fda.gov) to raise openFDA's limit of 1,000 requests per day.
+Environment variables (never commit their values):
+
+| Variable | Needed for | Without it |
+|---|---|---|
+| `GEMINI_API_KEY` | `POST /report` symptom extraction with Gemini | `/report` still works with simple keyword matching and says so in `note.warning` |
+| `OPENFDA_API_KEY` | more than 1,000 openFDA requests per day (free at open.fda.gov) | works, within that limit |
+
+## Tests
+
+From the `backend` folder:
+
+```
+python -m pytest
+```
+
+The tests use a small database written in `tests/conftest.py` and never call openFDA or Gemini,
+so they need no data files, no keys and no internet.
 
 ## Endpoints
 
@@ -113,6 +130,56 @@ Response:
 
 The first `/check` for a new drug–symptom pair takes 1–4 seconds (openFDA); answers are cached in `data/openfda_cache.db`.
 
+### `POST /report`
+
+The full app flow: a diary note goes in, the report comes out. The symptoms in the note are found
+with Student 2's `extract_symptoms` (Gemini, then matched to SIDER names), then checked exactly like `POST /check`.
+
+Request:
+
+```json
+{"medicines": ["omeprazole", "aspirin"],
+ "note": "Since this morning I feel dizzy and a bit sick, and my head hurts. No rash."}
+```
+
+Response: the same fields as `POST /check`, plus `note`:
+
+```json
+{
+  "note": {
+    "text": "Since this morning I feel dizzy and a bit sick, and my head hurts. No rash.",
+    "method": "gemini",
+    "symptoms": ["Dizziness", "Nausea", "Headache"],
+    "unmatched": [],
+    "warning": null
+  },
+  "medicines": [...], "unknown_medicines": [...],
+  "results": [
+    {"symptom": "Dizziness", "known_term": true, "is_known_side_effect": true,
+     "matches": [{"drug": "omeprazole", "frequency": "2.8%", "freq_lower": 0.028, "freq_upper": 0.028, "fda_reports": 14188},
+                 {"drug": "aspirin", "frequency": null, "freq_lower": null, "freq_upper": null, "fda_reports": 23326}]}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `note.method` | `"gemini"`, or `"dictionary"` when Gemini could not be used (no key, network, quota, bad answer) and simple keyword matching was used instead |
+| `note.symptoms` | SIDER side-effect names found in the note; negated ones ("no rash") are left out |
+| `note.unmatched` | symptoms Gemini found that are not SIDER names (not checked) |
+| `note.warning` | why the fallback was used; `null` normally |
+
+Empty note → **400** `{"detail": {"message": "Diary note is empty."}}`.
+
+### Errors
+
+| Status | When |
+|---|---|
+| 400 | `POST /report` with an empty note |
+| 404 | drug not found (with suggestions) |
+| 422 | request body has the wrong shape (FastAPI explains which field) |
+| 503 | `data/sider.db` has not been built yet (the message says which scripts to run) |
+
 ## Files
 
 | File | What it does |
@@ -121,5 +188,8 @@ The first `/check` for a new drug–symptom pair takes 1–4 seconds (openFDA); 
 | `app/sider.py` | SIDER database queries, fuzzy drug name matching |
 | `app/openfda.py` | openFDA report counts with cache |
 | `app/check.py` | medicines + symptoms → known side effects |
+| `app/report.py` | diary note → symptoms (Student 2's module) → report |
+| `app/symptoms.py` | symptom extraction with Gemini (Student 2) |
 | `scripts/download_sider.py` | downloads SIDER, rebuilds drug names from PubChem |
 | `scripts/build_db.py` | builds `data/sider.db` |
+| `tests/` | `test_api.py`, `test_openfda.py` (backend), `test_symptoms.py` (Student 2) |
