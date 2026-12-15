@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 SAMPLE_SENTENCE = "My head is spinning after taking my morning pill."
 
 
