@@ -28,6 +28,12 @@ Alt menüde üç sekme vardır (`NavigationBar`). Sekmeler arasında geçince ek
 
 Report ekranında seçilebilen kırmızı bayrak senaryoları: **chest pain**, **difficulty breathing**, **severe allergic reaction**. Alt kısımdaki **Alert rules** tablosu sıklığı ve "uyarı ne zaman gösterilir" bilgisini ayrı sütunlarda açıklar. Kuralların kaynağı: [docs/alert_rules.md](../docs/alert_rules.md).
 
+**Uyarı sırası (6 kural, ilk eşleşen kullanılır):** kırmızı bayrak → boxed warning → Rare → Common → Unknown → listede olmayan belirti.
+
+**Acil durum güvenlik ağı:** Live raporda uygulama, notun metninde `chest pain`, `shortness of breath`, `swollen face` gibi ifadeleri kendisi de arar (`redFlagsInNote`, `lib/logic/alert_rules.dart`). Backend bunları kaçırsa, anahtarsız çalışsa ya da sunucu kapalı olsa bile kırmızı kart gösterilir. Backend aynı acil belirtiyi bulduysa (ör. Dyspnoea) ikinci kart çıkmaz. Sınırlama: düz ifade araması `no chest pain` yazısında da uyarır; güvenli tarafta kalmak için bilerek böyle bırakıldı.
+
+**Belirti bulma yöntemi:** Rapor, belirtilerin **Gemini** ile mi yoksa **basit anahtar kelime eşleştirmesiyle** mi bulunduğunu yazar. Gemini anahtarı backend tarafında ortam değişkeniyle verilir (`GEMINI_API_KEY`); anahtar yoksa uygulama çalışmaya devam eder, yalnızca kelime tablosundaki belirtileri bulur. Anahtar asla dosyaya yazılmaz ve commit'lenmez.
+
 ## Backend'e bağlanma
 
 Backend adresi `lib/config/api_config.dart` içinde. Varsayılan `http://10.0.2.2:8000`: Android **emülatörün** bilgisayardaki `localhost`'a açılan adresi.
@@ -38,12 +44,14 @@ Backend adresi `lib/config/api_config.dart` içinde. Varsayılan `http://10.0.2.
 | Gerçek telefon (aynı Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<bilgisayarın IP adresi>:8000` |
 | APK | `flutter build apk --dart-define=API_BASE_URL=http://<IP>:8000` |
 
-Backend'i bilgisayarda şöyle başlat (gerçek telefon için `--host 0.0.0.0` şart):
+Backend'i bilgisayarda şöyle başlat (gerçek telefon için `--host 0.0.0.0` şart). Veritabanı kurulumu ve Gemini anahtarı için [mobile/README.md](../README.md) içindeki "Backend ile çalıştırma" bölümüne bak.
 
 ```
 cd backend
-uvicorn app.main:app --host 0.0.0.0
+python -m uvicorn app.main:app --host 0.0.0.0
 ```
+
+Telefondan önce tarayıcıda `http://<IP>:8000/docs` açılıyor mu diye bak; açılıyorsa uygulama da bağlanır. Port 8000 doluysa eski backend hâlâ çalışıyordur (`Get-NetTCPConnection -LocalPort 8000`, sonra `Stop-Process -Id <numara>`).
 
 Android 9+ düz `http` bağlantısını engeller. `android/app/src/main/AndroidManifest.xml` içinde `INTERNET` izni ve `android:usesCleartextTraffic="true"` bulunur (backend şu an `https` değil, yerel ağda çalışıyor).
 
@@ -106,7 +114,7 @@ Katman mantığı: **ekran** yalnızca çizer ve kullanıcı girdisini alır; **
 | `flutter_test` | Birim ve widget testleri |
 | `flutter_lints` | Kod kalitesi uyarıları |
 
-Durum yönetimi için ek paket kullanılmaz; ekranlar `StatefulWidget` ile çalışır. (Hafta 1 codelab uygulaması `namer_app` ayrıca `provider` kullanır.)
+Uygulama sürümü `0.6.0+6` (`pubspec.yaml`). Durum yönetimi için ek paket kullanılmaz; ekranlar `StatefulWidget` ile çalışır. (Hafta 1 codelab uygulaması `namer_app` ayrıca `provider` kullanır.)
 
 ## Testler
 
@@ -123,9 +131,10 @@ flutter test
 | `medicine_persistence_test.dart` | İlaçlar saklanıp geri yüklenir |
 | `diary_test.dart` | Not ekleme, silme, yeniden açınca geri gelme |
 | `report_test.dart` | Common/Rare uyarıları, kırmızı bayrak kuralları |
+| `live_report_test.dart` (içinde) | Acil ifade taraması (`redFlagsInNote`), tekrar kart olmaması, listede olmayan belirtide tek bilgi kartı |
 | `widget_test.dart` | Üç sekme açılır, temel akışlar çalışır |
 
-Beklenen sonuç: `All tests passed!`
+Beklenen sonuç: `All tests passed!` (şu an 55 test)
 
 ## Haftalık notlar
 
