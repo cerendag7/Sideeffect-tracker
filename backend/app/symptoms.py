@@ -173,6 +173,27 @@ DICTIONARY_MAP: dict[str, str] = {
     "throat swelling": "Angioedema",
     "anaphylaxis": "Anaphylactic reaction",
     "anaphylactic reaction": "Anaphylactic reaction",
+    # Found missing during app testing (Student 1, 16 Dec). Targets agree with
+    # Student 1's scripts/meddra_synonyms.py.
+    "feel sick": "Nausea",
+    "felt sick": "Nausea",
+    "a bit sick": "Nausea",
+    "a little sick": "Nausea",
+    "fever": "Pyrexia",
+    "high temperature": "Pyrexia",
+    "bleeding": "Haemorrhage",
+    # Common everyday words checked on 16 Dec (same targets as Student 1's synonyms).
+    "nauseous": "Nausea",
+    "nauseated": "Nausea",
+    "vomited": "Vomiting",
+    "cough": "Cough",
+    "coughing": "Cough",
+    "sleepy": "Somnolence",
+    "exhausted": "Fatigue",
+    "itching": "Pruritus",
+    "sweating": "Hyperhidrosis",
+    "weak": "Asthenia",
+    "weakness": "Asthenia",
 }
 
 _NEGATION_CUE = (
@@ -194,7 +215,12 @@ def load_sider_terms(db_path: Path = DEFAULT_DB_PATH) -> list[str]:
     return [str(r[0]) for r in rows if r and r[0]]
 
 
+# "never this tired", "never been so dizzy": "never" makes it stronger, not negative.
+_NEVER_INTENSIFIER = r"\bnever\s+(?:been\s+|felt\s+|ever\s+)?(?:this|that|so|as)\b"
+
+
 def _is_negated(lower_text: str, phrase: str) -> bool:
+    lower_text = re.sub(_NEVER_INTENSIFIER, " ", lower_text)
     escaped = re.escape(_clean_text(phrase.lower()))
     patterns = (
         rf"{_NEGATION_CUE}(?:\s+\w+){{0,3}}\s+{escaped}\b",

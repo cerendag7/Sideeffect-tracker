@@ -2,67 +2,67 @@
   "meta": {
     "method": "dictionary",
     "model": "—",
-    "date": "2026-12-15 19:38 UTC"
+    "date": "2026-12-15 23:29 UTC"
   },
   "summary": {
     "notes": 100,
     "expected_symptoms": 101,
-    "correct": 48,
-    "missed": 53,
-    "wrong": 8,
-    "precision": 0.8571428571428571,
-    "recall": 0.4752475247524752,
-    "f1": 0.6114649681528662,
-    "exact_notes": 51,
-    "exact_note_rate": 0.51,
+    "correct": 57,
+    "missed": 44,
+    "wrong": 11,
+    "precision": 0.8382352941176471,
+    "recall": 0.5643564356435643,
+    "f1": 0.6745562130177514,
+    "exact_notes": 57,
+    "exact_note_rate": 0.57,
     "no_symptom_notes": 17,
-    "no_symptom_correct": 13,
+    "no_symptom_correct": 11,
     "errors": 0
   },
   "by_split": {
     "test": {
       "notes": 50,
       "expected_symptoms": 48,
-      "correct": 21,
-      "missed": 27,
-      "wrong": 6,
-      "precision": 0.7777777777777778,
-      "recall": 0.4375,
-      "f1": 0.56,
-      "exact_notes": 22,
-      "exact_note_rate": 0.44,
+      "correct": 27,
+      "missed": 21,
+      "wrong": 7,
+      "precision": 0.7941176470588235,
+      "recall": 0.5625,
+      "f1": 0.6585365853658537,
+      "exact_notes": 27,
+      "exact_note_rate": 0.54,
       "no_symptom_notes": 9,
-      "no_symptom_correct": 5,
+      "no_symptom_correct": 4,
       "errors": 0
     },
     "dev": {
       "notes": 50,
       "expected_symptoms": 53,
-      "correct": 27,
-      "missed": 26,
-      "wrong": 2,
-      "precision": 0.9310344827586207,
-      "recall": 0.5094339622641509,
-      "f1": 0.6585365853658537,
-      "exact_notes": 29,
-      "exact_note_rate": 0.58,
+      "correct": 30,
+      "missed": 23,
+      "wrong": 4,
+      "precision": 0.8823529411764706,
+      "recall": 0.5660377358490566,
+      "f1": 0.6896551724137931,
+      "exact_notes": 30,
+      "exact_note_rate": 0.6,
       "no_symptom_notes": 8,
-      "no_symptom_correct": 8,
+      "no_symptom_correct": 7,
       "errors": 0
     },
     "all": {
       "notes": 100,
       "expected_symptoms": 101,
-      "correct": 48,
-      "missed": 53,
-      "wrong": 8,
-      "precision": 0.8571428571428571,
-      "recall": 0.4752475247524752,
-      "f1": 0.6114649681528662,
-      "exact_notes": 51,
-      "exact_note_rate": 0.51,
+      "correct": 57,
+      "missed": 44,
+      "wrong": 11,
+      "precision": 0.8382352941176471,
+      "recall": 0.5643564356435643,
+      "f1": 0.6745562130177514,
+      "exact_notes": 57,
+      "exact_note_rate": 0.57,
       "no_symptom_notes": 17,
-      "no_symptom_correct": 13,
+      "no_symptom_correct": 11,
       "errors": 0
     }
   },
@@ -605,15 +605,17 @@
       "expected": [
         "Cough"
       ],
-      "found": [],
+      "found": [
+        "Cough"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Cough"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -622,14 +624,18 @@
       "method": "dictionary",
       "note": "My son has a fever and a runny nose, I'm fine myself.",
       "expected": [],
-      "found": [],
+      "found": [
+        "Pyrexia"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
       "correct": [],
       "missed": [],
-      "wrong": []
+      "wrong": [
+        "Pyrexia"
+      ]
     },
     {
       "id": 29,
@@ -694,15 +700,17 @@
       "expected": [
         "Hyperhidrosis"
       ],
-      "found": [],
+      "found": [
+        "Hyperhidrosis"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Hyperhidrosis"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -714,15 +722,18 @@
         "Pyrexia",
         "Fatigue"
       ],
-      "found": [],
+      "found": [
+        "Fatigue"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
-        "Pyrexia",
+      "correct": [
         "Fatigue"
+      ],
+      "missed": [
+        "Pyrexia"
       ],
       "wrong": []
     },
@@ -772,7 +783,9 @@
       "expected": [
         "Epistaxis"
       ],
-      "found": [],
+      "found": [
+        "Haemorrhage"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
@@ -781,7 +794,9 @@
       "missed": [
         "Epistaxis"
       ],
-      "wrong": []
+      "wrong": [
+        "Haemorrhage"
+      ]
     },
     {
       "id": 37,
@@ -1097,15 +1112,17 @@
       "expected": [
         "Cough"
       ],
-      "found": [],
+      "found": [
+        "Cough"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Cough"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -1350,15 +1367,17 @@
       "expected": [
         "Somnolence"
       ],
-      "found": [],
+      "found": [
+        "Somnolence"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Somnolence"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -1447,15 +1466,17 @@
       "expected": [
         "Fatigue"
       ],
-      "found": [],
+      "found": [
+        "Fatigue"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Fatigue"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -1464,14 +1485,18 @@
       "method": "dictionary",
       "note": "My mother felt nauseous after her pills, I'm okay.",
       "expected": [],
-      "found": [],
+      "found": [
+        "Nausea"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
       "correct": [],
       "missed": [],
-      "wrong": []
+      "wrong": [
+        "Nausea"
+      ]
     },
     {
       "id": 72,
@@ -1576,15 +1601,17 @@
       "expected": [
         "Hyperhidrosis"
       ],
-      "found": [],
+      "found": [
+        "Hyperhidrosis"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Hyperhidrosis"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -1682,15 +1709,17 @@
       "expected": [
         "Pyrexia"
       ],
-      "found": [],
+      "found": [
+        "Pyrexia"
+      ],
       "unmatched": [],
       "gemini_terms": [],
       "error": null,
       "message": null,
-      "correct": [],
-      "missed": [
+      "correct": [
         "Pyrexia"
       ],
+      "missed": [],
       "wrong": []
     },
     {
@@ -1916,6 +1945,7 @@
       ],
       "found": [
         "Headache",
+        "Vomiting",
         "Dizziness"
       ],
       "unmatched": [],
@@ -1924,11 +1954,10 @@
       "message": null,
       "correct": [
         "Dizziness",
-        "Headache"
-      ],
-      "missed": [
+        "Headache",
         "Vomiting"
       ],
+      "missed": [],
       "wrong": []
     },
     {
