@@ -13,10 +13,16 @@ class Alert {
 }
 
 /// Sıklıktan bağımsız olarak hemen doktora başvurulması gereken belirtiler.
+/// İlk üç ad uygulamadaki örnek senaryolar; son dördü backend'in (MedDRA) gönderdiği
+/// adlardır. Backend "Dyspnoea" gönderirse de kırmızı uyarı çıksın diye ikisi de listede.
 const List<String> redFlagSymptoms = [
   'Chest pain',
   'Difficulty breathing',
   'Severe allergic reaction',
+  'Dyspnoea',
+  'Anaphylactic reaction',
+  'Hypersensitivity',
+  'Angioedema',
 ];
 
 bool isRedFlag(String symptom) {
@@ -81,8 +87,8 @@ class AlertRule {
 /// alertFor() ile birebir aynı kurallar; test bu uyumu kontrol eder.
 const List<AlertRule> alertRulesTable = [
   AlertRule(
-    symptomType: 'Red flag: chest pain, difficulty breathing, '
-        'severe allergic reaction',
+    symptomType: 'Red flag: chest pain, difficulty breathing (dyspnoea), '
+        'severe allergic reaction (anaphylactic reaction, hypersensitivity, angioedema)',
     frequency: 'Any (Common, Rare or not listed)',
     whenShown: 'Always, immediately, in red: seek medical help now',
     level: AlertLevel.urgent,

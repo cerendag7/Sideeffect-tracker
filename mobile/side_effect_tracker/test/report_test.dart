@@ -23,6 +23,19 @@ void main() {
       expect(isRedFlag('Headache'), isFalse);
     });
 
+    test('backend (MedDRA) red-flag names are urgent too', () {
+      for (final symptom in [
+        'Dyspnoea',
+        'Anaphylactic reaction',
+        'Hypersensitivity',
+        'Angioedema',
+        'dyspnoea',
+      ]) {
+        expect(isRedFlag(symptom), isTrue);
+        expect(alertFor(symptom: symptom).level, AlertLevel.urgent);
+      }
+    });
+
     test('rare side effect gives a warning', () {
       expect(
         alertFor(symptom: 'Stomach bleeding', frequency: Frequency.rare).level,

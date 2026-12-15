@@ -7,7 +7,7 @@ Kurallar yukarıdan aşağıya kontrol edilir; ilk uyan kural uygulanır.
 
 | # | Belirti türü | Yan etki sıklığı | Uyarı ne zaman / nasıl gösterilir | Düzey |
 |---|---|---|---|---|
-| 1 | **Red flag:** göğüs ağrısı (chest pain), nefes darlığı (difficulty breathing), ciddi alerjik reaksiyon (severe allergic reaction) | Fark etmez (Common, Rare veya listede yok) | **Her zaman, hemen, kırmızı kartla:** "Seek medical help now" — acil servisi ara veya hemen doktora git | Urgent 🔴 |
+| 1 | **Red flag:** göğüs ağrısı (chest pain), nefes darlığı (difficulty breathing / dyspnoea), ciddi alerjik reaksiyon (severe allergic reaction / anaphylactic reaction, hypersensitivity, angioedema) | Fark etmez (Common, Rare veya listede yok) | **Her zaman, hemen, kırmızı kartla:** "Seek medical help now" — acil servisi ara veya hemen doktora git | Urgent 🔴 |
 | 2 | İlacın bilinen yan etkisi | **Rare** | Her zaman, turuncu kartla: doktoruna veya eczacına danış | Warning 🟠 |
 | 3 | İlacın bilinen yan etkisi | **Common** | Bilgi notu (mavi): devam eder veya kötüleşirse doktoruna söyle | Info 🔵 |
 | 4 | İlacın bilinen yan etkisi değil | — | Bilgi notu (mavi): devam ederse doktoruna söyle | Info 🔵 |
