@@ -23,7 +23,7 @@ try:  # Student 1's MedDRA name rules, the same ones build_db.py uses for OnSIDE
 except ImportError:  # backend folder not on the path: skip this matching step
     to_preferred_term = None
 
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "sider.db"
 MATCH_CUTOFF = 90.0
 RETRY_STATUS_CODES = (429, 503)
