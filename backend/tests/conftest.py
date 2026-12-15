@@ -24,6 +24,8 @@ DRUGS = [
     ("CID100000007", "ibuprofen", "SIDER"),
     ("RXN5640", "ibuprofen", "OnSIDES"),  # same drug in both sources
     ("RXN11289", "warfarin", "OnSIDES"),  # only in OnSIDES
+    ("CID100000008", "adrenaline", "SIDER"),   # one drug, two names:
+    ("RXN3992", "epinephrine", "OnSIDES"),     # app/drug_aliases.py joins them
 ]
 
 SIDE_EFFECTS = [
@@ -49,6 +51,9 @@ PAIRS = [
     ("RXN5640", "C0000001", None, None, None, 0),             # only in OnSIDES
     ("RXN11289", "MDR10055798", None, None, None, 1),         # in the boxed warning
     ("RXN11289", "C0000001", None, None, None, 0),
+    ("CID100000008", "C0000002", "5%", 0.05, 0.05, 0),
+    ("RXN3992", "C0000002", None, None, None, 0),
+    ("RXN3992", "MDR10055798", None, None, None, 1),
 ]
 
 FAKE_FDA_REPORTS = 1234

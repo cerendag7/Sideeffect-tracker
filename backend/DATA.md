@@ -16,7 +16,7 @@ Why both: SIDER alone could not find several common drugs (warfarin, levothyroxi
 diclofenac, olanzapine, sildenafil have no usable name in it, and semaglutide was
 approved after 2015). OnSIDES alone has no frequencies and lists far fewer side
 effects per drug (on average 43 against SIDER's 103; atorvastatin: 25 against 209).
-Of 50 common drugs we tried, 42 are in SIDER by name and 49 in OnSIDES (the 50th,
+Of 50 common drugs we tried, 42 are in SIDER by name (43 with levothyroxine, stored as "thyroxine") and 49 in OnSIDES (the 50th,
 "insulin", is a family name; the app suggests "insulin aspart" etc.).
 
 Get the files and build the database:
@@ -52,6 +52,15 @@ in SIDER and OnSIDES). `app/sider.py` merges them by name when it answers:
 `get_side_effects("ibuprofen")` gives one list, each side effect once, with the
 SIDER frequency when there is one, `boxed_warning` if any OnSIDES label has it in
 the boxed warning, and `sources` (`["OnSIDES", "SIDER"]`).
+
+Some drugs have a different name in each source, because SIDER often uses the
+European (INN) name and OnSIDES the US name: salbutamol / albuterol,
+adrenaline / epinephrine, glibenclamide / glyburide, thyroxine / levothyroxine,
+valproic acid / valproate, and two spelling variants (insulin-glargine,
+strept-omycin). `app/drug_aliases.py` lists them, plus about 45 European names
+users may type (paracetamol → acetaminophen). The database keeps both names;
+`app/sider.py` treats them as one drug, listed under the US name. 2,073 drugs
+remain after this.
 
 ## OnSIDES
 

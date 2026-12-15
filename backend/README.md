@@ -7,7 +7,7 @@ Data: SIDER 4.1 and OnSIDES v3.1.1 (side effects on drug labels) and openFDA (ad
 
 ## Run it
 
-From the project root, once:
+Tested with Python 3.12. From the project root, once:
 
 ```
 python -m venv .venv
@@ -54,7 +54,9 @@ Symptom names: must be side-effect names from our database (from `GET /side-effe
 
 ### `GET /drugs?search=asp&limit=20`
 
-Drug names starting with `search`, for the medicine search box.
+Drug names starting with `search`, for the medicine search box. `limit` is 1–100.
+Each drug is listed once, under its US name; European names are found too
+(`search=parac` → `["acetaminophen"]`, `search=salbut` → `["albuterol"]`). See `app/drug_aliases.py`.
 
 ```json
 ["aspirin"]
@@ -191,6 +193,7 @@ Empty note → **400** `{"detail": {"message": "Diary note is empty."}}`.
 |---|---|
 | `app/main.py` | FastAPI endpoints |
 | `app/sider.py` | database queries (SIDER + OnSIDES merged by name), fuzzy drug name matching |
+| `app/drug_aliases.py` | other names of a drug (paracetamol → acetaminophen, salbutamol → albuterol) |
 | `app/openfda.py` | openFDA report counts with cache |
 | `app/check.py` | medicines + symptoms → known side effects |
 | `app/report.py` | diary note → symptoms (Student 2's module) → report |

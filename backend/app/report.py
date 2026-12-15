@@ -2,7 +2,7 @@
 
     make_report(["aspirin", "omeprazole"], "I felt dizzy and sick after lunch")
 
-1. Student 2's extract_symptoms() turns the note into SIDER side-effect names
+1. Student 2's extract_symptoms() turns the note into side-effect names of our database
    (Gemini + fuzzy matching), e.g. ["Dizziness", "Nausea"].
 2. check() matches those symptoms against the medicines (label frequency + openFDA).
 
@@ -46,8 +46,8 @@ def make_report(medicines, note):
         "note": {
             "text": note,
             "method": method,          # "gemini" or "dictionary"
-            "symptoms": symptoms,      # SIDER names found in the note
-            "unmatched": unmatched,    # symptoms Gemini found that are not SIDER names
+            "symptoms": symptoms,      # side-effect names found in the note
+            "unmatched": unmatched,    # symptoms Gemini found that are not in our list
             "warning": warning,        # null when everything went normally
         },
         **result,

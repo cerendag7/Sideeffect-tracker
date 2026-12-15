@@ -61,6 +61,11 @@ def test_rate_limit_means_unknown(monkeypatch):
     assert real_ask_openfda("aspirin", "Nausea") is None
 
 
+def test_answer_without_a_total_means_unknown(monkeypatch):
+    monkeypatch.setattr(requests, "get", lambda url, params, timeout: FakeResponse(200, {"meta": {}}))
+    assert real_ask_openfda("aspirin", "Nausea") is None
+
+
 def test_network_error_means_unknown(monkeypatch):
     def broken_get(url, params, timeout):
         raise requests.ConnectionError("no internet")

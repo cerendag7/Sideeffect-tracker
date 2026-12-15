@@ -6,7 +6,7 @@ Start the server from the backend folder:
 Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 """
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from app.report import EmptyNote, make_report
 from app.sider import (
     DatabaseMissing,
     find_drug,
+    get_aliases,
     get_drug_names,
     get_side_effect_names,
     get_side_effects,
@@ -23,7 +24,10 @@ from app.sider import (
 
 app = FastAPI(
     title="SideEffect Tracker API",
-    description="Drug side effects from SIDER 4.1. Educational prototype, not medical advice.",
+    description=(
+        "Drug side effects from SIDER 4.1 and OnSIDES v3.1.1, FDA report counts from openFDA. "
+        "Educational prototype, not medical advice."
+    ),
     version="1.0.0",
 )
 
@@ -44,14 +48,16 @@ def root():
 
 
 @app.get("/drugs")
-def list_drugs(search: str = "", limit: int = 20):
+def list_drugs(search: str = "", limit: int = Query(20, ge=1, le=100)):
     """Drug names that start with `search` (for the app's medicine search box).
 
     Example: /drugs?search=asp -> ["aspirin", "asparaginase", ...]
+    Other names count too: /drugs?search=parac -> ["acetaminophen"].
     """
     search = search.strip().lower()
-    matches = [name for name in get_drug_names() if name.startswith(search)]
-    return matches[:limit]
+    matches = {name for name in get_drug_names() if name.startswith(search)}
+    matches |= {name for other, name in get_aliases().items() if other.startswith(search)}
+    return sorted(matches)[:limit]
 
 
 @app.get("/drugs/{drug_name}/side-effects")
@@ -86,13 +92,14 @@ class CheckRequest(BaseModel):
 def check_symptoms(request: CheckRequest):
     """Which of the user's symptoms are known side effects of their medicines.
 
-    Symptoms must be SIDER side-effect names (see GET /side-effects); upper/lower
-    case does not matter. Medicine names may have small spelling mistakes.
+    Symptoms must be side-effect names from GET /side-effects (MedDRA preferred
+    terms); upper/lower case does not matter. Medicine names may have small
+    spelling mistakes.
 
     For each symptom the answer lists the medicines that have it on their label,
-    with the label frequency and the number of openFDA reports (null if openFDA
-    could not be reached). `known_term: false` means the symptom is not a SIDER
-    side-effect name at all.
+    with the label frequency, `boxed_warning` (in the label's boxed warning) and
+    the number of openFDA reports (null if openFDA could not be reached).
+    `known_term: false` means the symptom is not a side-effect name in the database.
     """
     return check(request.medicines, request.symptoms)
 

@@ -34,10 +34,14 @@ def check(medicines, symptoms):
     }
     known_terms = {name.lower(): name for name in get_side_effect_names()}
 
-    # 3. Match each symptom against each drug
+    # 3. Match each symptom against each drug (each symptom once, even if given twice)
     results = []
+    seen = set()
     for symptom in symptoms:
         key = symptom.strip().lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
         matches = []
         for d in found_drugs:
             item = side_effects_of[d["drug"]].get(key)

@@ -110,6 +110,37 @@ def test_drug_names_are_not_repeated_when_in_both_sources():
     assert client.get("/drugs", params={"search": "ibu"}).json() == ["ibuprofen"]
 
 
+# ---------- other names of a drug (app/drug_aliases.py) ----------
+
+@pytest.mark.parametrize("typed", ["adrenaline", "Epinephrine", "adrenalin", "epinefrine"])
+def test_both_names_and_their_typos_find_the_same_drug(typed):
+    assert client.get(f"/drugs/{typed}/side-effects").json()["drug"] == "epinephrine"
+
+
+def test_two_names_of_one_drug_give_one_merged_list():
+    items = client.get("/drugs/adrenaline/side-effects").json()["side_effects"]
+    headache, haemorrhage = items
+    assert headache["frequency"] == "5%"                 # from the SIDER name "adrenaline"
+    assert headache["sources"] == ["OnSIDES", "SIDER"]
+    assert haemorrhage["boxed_warning"] is True          # from the OnSIDES name "epinephrine"
+
+
+def test_drug_list_shows_one_name_and_finds_the_other():
+    assert "adrenaline" not in client.get("/drugs", params={"search": "", "limit": 100}).json()
+    assert client.get("/drugs", params={"search": "adren"}).json() == ["epinephrine"]
+
+
+def test_alias_of_a_drug_that_is_not_in_the_database_is_not_listed():
+    # "salbutamol" -> "albuterol" is in the alias table, but the test database has no albuterol
+    assert client.get("/drugs", params={"search": "salb"}).json() == []
+    assert client.get("/drugs/salbutamol/side-effects").status_code == 404
+
+
+@pytest.mark.parametrize("limit", [0, -1, 101])
+def test_search_limit_must_be_between_1_and_100(limit):
+    assert client.get("/drugs", params={"limit": limit}).status_code == 422
+
+
 def test_unknown_drug_returns_404_with_suggestions():
     response = client.get("/drugs/insulin/side-effects")
     assert response.status_code == 404
@@ -163,6 +194,13 @@ def test_check_finds_known_side_effects():
     assert sad["known_term"] is False
     assert sad["is_known_side_effect"] is False
     assert sad["matches"] == []
+
+
+def test_check_counts_a_repeated_symptom_once():
+    result = client.post(
+        "/check", json={"medicines": ["aspirin"], "symptoms": ["Nausea", " nausea ", "", "NAUSEA"]}
+    ).json()
+    assert [r["symptom"] for r in result["results"]] == ["Nausea"]
 
 
 def test_check_match_shows_boxed_warning():
