@@ -107,26 +107,72 @@ Output:
 For this app a **missed** symptom is worse than a wrong one: the user is not told that a symptom
 may be a side effect. So look at recall first.
 
-## Week 6: what changed in prompt v2
+## Results (15 December 2026)
+
+Run with `scripts/gemini_run_all.py` on the full database (2,080 drugs, 5,113 side-effect names),
+model `gemini-3.5-flash-lite`. The full tables and every mistake are in `accuracy_before_after.md`
+and `results/`.
+
+**Test set: notes 51-100, not used while developing (the fair comparison)**
+
+| Method | Precision | Recall | F1 |
+|---|---|---|---|
+| Dictionary | 77.8% | 43.8% | 56.0% |
+| Gemini, prompt v1 | 93.9% | 95.8% | 94.8% |
+| Gemini, prompt v2 | 100.0% | 97.9% | 98.9% |
+
+**All 100 notes**
+
+| Method | Precision | Recall | F1 | Notes fully right |
+|---|---|---|---|---|
+| Dictionary | 85.7% | 47.5% | 61.1% | 51/100 |
+| Gemini, prompt v1 | 91.3% | 93.1% | 92.2% | 91/100 |
+| Gemini, prompt v2 | 99.0% | 99.0% | 99.0% | 98/100 |
+
+What this shows:
+- The dictionary is precise but misses more than half of the symptoms: it only knows the exact
+  phrases in `DICTIONARY_MAP`. It also fails on the test set where a symptom is denied in a way it
+  does not recognise ("has completely cleared up", "worried that … could give me diarrhea").
+- Gemini finds almost every symptom, including everyday and misspelled wording.
+- On the development set v2 is expected to be better, because it was changed for those notes.
+  On the test set, which was not used for that, v2 is also better than v1 (F1 94.8% → 98.9%).
+- Limits: 50 test notes are few, and Gemini's answers can change a little between runs, so a
+  difference of one or two notes is not meaningful. One person wrote the expected answers.
+- When Gemini cannot be used, `POST /report` falls back to the dictionary, which is why the
+  dictionary includes the emergency phrases (chest pain, difficulty breathing, allergic reaction).
+
+## Week 6: the mistakes of prompt v1 and what changed in v2
 
 `v1` is kept unchanged in `app/symptoms.py` (`SYSTEM_INSTRUCTION_V1`) so the comparison is fair.
-`v2` (`SYSTEM_INSTRUCTION_V2`) is the default now. To go back to v1 without changing code, set
+`v2` (`SYSTEM_INSTRUCTION_V2`) is the default. To go back to v1 without changing code, set
 `GEMINI_PROMPT_VERSION=v1`.
 
-| Mistake type | Example note | Change in v2 |
-|---|---|---|
-| Symptom that is over counted | 27 "Yesterday's nausea is gone…" | rule + example: leave out symptoms that went away |
-| Other person's symptom counted | 28 "My son has a fever…" | rule + example |
-| Worry or question counted | 29 "…might make my hair fall out" | rule: leave out worries, questions, hypotheticals |
-| Disease the drug is for counted | 26 "metformin for my diabetes" | rule + example |
-| Two symptoms in one phrase, one missed | 8 "itchy red hives" | rule + example: split into Pruritus and Urticaria |
-| Non-MedDRA name, not matched | "Sweating", "Sleepiness" | list of preferred terms in British spelling (`Diarrhoea`, `Dyspnoea`) |
-| US spelling, word order or another name, not matched | "Blurred vision", "Peripheral edema", "Fever" | code: `extract_symptoms` also uses Student 1's `to_preferred_term` (`scripts/meddra_synonyms.py`), the same rules used for the drug labels |
-| Everyday phrase not matched | `phrase` "drowsy", guess not a database name | code: `extract_symptoms` now also looks the phrase up in `DICTIONARY_MAP` |
+v1 already handled negation, other people's symptoms, symptoms that are over and hidden
+instructions correctly (notes 23-29, 45, 48, 53, 71-74, 98, 99). Its real mistakes were these:
 
-After running v1, read the **Mistakes** section in `results/v1.md`. If a mistake type is not in
-this table, add a rule or an example for it to `SYSTEM_INSTRUCTION_V2`, run v2 again and write it here.
-Do not change the test notes to match the model's answers.
+| v1 mistake (`results/v1.md`) | Notes | Change in v2 |
+|---|---|---|
+| Not the standard preferred term: "Oedema", "Face oedema", "Flushing", "Nervousness" + "Feeling jittery", "Initial insomnia" + "Middle insomnia" | 17, 41, 43, 47, 97 | list of the preferred terms to use (Oedema peripheral, Swelling face, Hot flush, Anxiety, Insomnia, …) |
+| Two symptoms in one phrase, one missed: "itchy red hives" → only Urticaria | 8 | rule + example: split into Pruritus and Urticaria |
+| The same symptom twice under two names: "Nasal congestion" + "Nasal obstruction" | 44 | rule: each symptom once |
+| The disease the drug is taken for: "ibuprofen for my period pain" → Dysmenorrhoea | 93 | rule + example: leave out the disease the medicine is for |
+| Symptom missed: "Chest pain when I breathe deeply" | 88 | (fixed in v2 without a specific rule) |
+
+Code changes that help both prompts: Student 1's `to_preferred_term` (`scripts/meddra_synonyms.py`)
+maps US spelling, word order and synonyms ("Blurred vision", "Peripheral edema", "Fever"), and
+`DICTIONARY_MAP` is used when Gemini's term is not a database name ("drowsy").
+
+**Mistakes v2 still makes:**
+- Note 44 "Stuffy nose all day, can't breathe through it": also reports Dyspnoea. Arguably
+  defensible, since the writer says they cannot breathe; it is counted as wrong.
+- Note 96 "I think I'm having an allergic reaction to the new tablet": Hypersensitivity missed.
+  The rule "leave out worries and hypotheticals" was probably applied to "I think". This is in
+  the test set, so the prompt was deliberately **not** changed for it (that would make the test
+  set unfair). For the app this matters: an allergic reaction is a red-flag symptom, and the
+  keyword dictionary (which would find it) is only used when Gemini fails. A possible improvement
+  for later: always add the dictionary's red-flag phrases to Gemini's result.
+
+Do not change the test notes or the prompt because of a mistake on notes 51-100.
 
 ## Tests
 
