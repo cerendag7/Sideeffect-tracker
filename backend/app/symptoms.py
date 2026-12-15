@@ -149,6 +149,25 @@ DICTIONARY_MAP: dict[str, str] = {
     "somnolence": "Somnolence",
     "anxiety": "Anxiety",
     "anxious": "Anxiety",
+    # Emergency symptoms: Student 3's red-flag alert rules need these to be found
+    # even without a Gemini key (POST /report falls back to this dictionary).
+    "chest pain": "Chest pain",
+    "chest tightness": "Chest pain",
+    "difficulty breathing": "Dyspnoea",
+    "breathing difficulty": "Dyspnoea",
+    "trouble breathing": "Dyspnoea",
+    "shortness of breath": "Dyspnoea",
+    "hard to breathe": "Dyspnoea",
+    "can't breathe": "Dyspnoea",
+    "cant breathe": "Dyspnoea",
+    "cannot breathe": "Dyspnoea",
+    "allergic reaction": "Hypersensitivity",
+    "swollen face": "Swelling face",
+    "swollen tongue": "Angioedema",
+    "swollen lips": "Angioedema",
+    "throat swelling": "Angioedema",
+    "anaphylaxis": "Anaphylactic reaction",
+    "anaphylactic reaction": "Anaphylactic reaction",
 }
 
 _NEGATION_CUE = (
