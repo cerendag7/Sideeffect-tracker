@@ -30,6 +30,7 @@ Bir belirti birden fazla ilaçla eşleşirse uyarı için en nadir olan seçilir
 ## Neden bu sıra?
 - Red-flag kontrolü **her şeyden önce** yapılır. Göğüs ağrısı bir ilaç için "Common" olarak listelenmiş olsa veya hiç listelenmemiş olsa bile acil uyarı gösterilmelidir; sıklık bilgisi aciliyeti düşürmemelidir.
 - Boxed warning sıklıktan önce gelir: etiketin en ciddi uyarısında geçen bir yan etki, sık görülse bile ciddiye alınmalıdır.
+- **Güvenlik ağı:** Backend'in kelime eşlemesi "chest pain" veya "difficulty breathing" ifadesini kaçırabilir (Gemini anahtarı yokken oldu). Bu yüzden uygulama notun metninde acil ifadeleri kendisi de arar (`redFlagsInNote`) ve bulursa kırmızı kart gösterir; internet yokken de çalışır. Backend aynı acil durumu zaten bulduysa çift kart çıkmaz. Sınırı: basit ifade araması olduğu için "no chest pain" gibi olumsuz cümlede de uyarır; güvenli taraf budur.
 - Backend, kırmızı bayrak belirtilerini MedDRA adlarıyla gönderir (Dyspnoea, Anaphylactic reaction, Hypersensitivity, Angioedema); bu adlar listede olmasaydı "nefes alamıyorum" notu kırmızı uyarı üretmezdi.
 
 ## Not

@@ -30,6 +30,71 @@ bool isRedFlag(String symptom) {
   return redFlagSymptoms.any((s) => s.toLowerCase() == key);
 }
 
+/// Güvenlik ağı: backend'in kelime eşlemesi bir acil belirtiyi kaçırsa bile uygulama
+/// notun metninde bu ifadeleri kendisi arar. Anahtar = ekranda gösterilen belirti adı.
+const Map<String, List<String>> redFlagPhrases = {
+  'Chest pain': [
+    'chest pain',
+    'chest tightness',
+    'tight chest',
+    'pain in my chest',
+    'pressure in my chest',
+  ],
+  'Difficulty breathing': [
+    'difficulty breathing',
+    'trouble breathing',
+    'hard to breathe',
+    'shortness of breath',
+    'short of breath',
+    'cannot breathe',
+    "can't breathe",
+    'cant breathe',
+    'dyspnea',
+    'dyspnoea',
+  ],
+  'Severe allergic reaction': [
+    'severe allergic',
+    'allergic reaction',
+    'anaphyla',
+    'swollen face',
+    'swollen tongue',
+    'swollen lips',
+    'swelling of the face',
+    'swelling of the throat',
+    'throat swelling',
+  ],
+};
+
+/// Backend'in aynı acil durum için kullandığı (MedDRA) adlar; çift uyarı çıkmasın diye
+/// yerel bulgu, backend aynı gruptan bir belirti döndürdüyse gösterilmez.
+const Map<String, List<String>> redFlagBackendNames = {
+  'Chest pain': ['Chest pain'],
+  'Difficulty breathing': ['Difficulty breathing', 'Dyspnoea'],
+  'Severe allergic reaction': [
+    'Severe allergic reaction',
+    'Anaphylactic reaction',
+    'Hypersensitivity',
+    'Angioedema',
+  ],
+};
+
+/// Notun metninde geçen acil belirtileri döndürür (büyük/küçük harf fark etmez).
+/// Basit ifade araması: "no chest pain" gibi olumsuz cümlede de uyarır; güvenli taraf bu.
+List<String> redFlagsInNote(String note) {
+  final text = note.toLowerCase().replaceAll('’', "'");
+  return [
+    for (final entry in redFlagPhrases.entries)
+      if (entry.value.any(text.contains)) entry.key,
+  ];
+}
+
+/// [flag] (ör. 'Difficulty breathing') ile [backendSymptom] (ör. 'Dyspnoea') aynı acil durum mu?
+bool isSameRedFlag(String flag, String backendSymptom) {
+  final key = backendSymptom.trim().toLowerCase();
+  return (redFlagBackendNames[flag] ?? const <String>[])
+      .any((name) => name.toLowerCase() == key);
+}
+
 /// Uyarı kuralı: önce red-flag, sonra boxed warning, en son sıklık.
 /// [frequency] null ise belirti, ilacın bilinen yan etkileri arasında yok demektir.
 /// [boxedWarning] true ise belirti ilacın etiketinde en ciddi uyarı bölümünde geçer.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
+import 'package:side_effect_tracker/logic/alert_rules.dart';
 import 'package:side_effect_tracker/logic/report_summary.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
@@ -28,11 +29,15 @@ class _LiveReportViewState extends State<LiveReportView> {
   String? _error;
   ReportResponse? _report;
   DiaryEntry? _entry;
+  // Uygulamanın kendi acil belirti taraması (backend'den bağımsız güvenlik ağı).
+  List<String> _localFlags = const [];
 
   Future<void> _check() async {
     setState(() {
       _loading = true;
       _error = null;
+      _report = null;
+      _localFlags = const [];
     });
 
     // Her basışta cihazdan taze oku: sekme açık kalırken ilaç/not değişmiş olabilir.
@@ -56,6 +61,9 @@ class _LiveReportViewState extends State<LiveReportView> {
     }
 
     final entry = entries.first; // loadEntries en yeni notu başa koyar.
+    // Acil belirti taraması internet gerektirmez; backend hata verse bile uyarı görünür.
+    final localFlags = redFlagsInNote(entry.text);
+    setState(() => _localFlags = localFlags);
     try {
       final report = await widget.api.report(
         medicines: medicines,
@@ -113,9 +121,13 @@ class _LiveReportViewState extends State<LiveReportView> {
             ),
           ),
         ],
+        if (report == null && _localFlags.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _LocalRedFlags(flags: _localFlags),
+        ],
         if (report != null && entry != null) ...[
           const SizedBox(height: 16),
-          _ReportResult(report: report, entry: entry),
+          _ReportResult(report: report, entry: entry, localFlags: _localFlags),
         ],
       ],
     );
@@ -124,16 +136,26 @@ class _LiveReportViewState extends State<LiveReportView> {
 
 /// Backend cevabını ekranda gösterir: not bilgisi, belirtiler ve eşleşen ilaçlar.
 class _ReportResult extends StatelessWidget {
-  const _ReportResult({required this.report, required this.entry});
+  const _ReportResult({
+    required this.report,
+    required this.entry,
+    required this.localFlags,
+  });
 
   final ReportResponse report;
   final DiaryEntry entry;
+  final List<String> localFlags;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final note = report.note;
     final usedGemini = note.method == 'gemini';
+    // Backend'in zaten gösterdiği acil durumları tekrar göstermeyiz.
+    final missedFlags = [
+      for (final flag in localFlags)
+        if (!report.results.any((r) => isSameRedFlag(flag, r.symptom))) flag,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,7 +194,8 @@ class _ReportResult extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 12),
-        if (report.results.isEmpty)
+        if (missedFlags.isNotEmpty) _LocalRedFlags(flags: missedFlags),
+        if (report.results.isEmpty && missedFlags.isEmpty)
           const Text('No known symptom was found in this note.')
         else
           for (final result in report.results) _SymptomCard(result: result),
@@ -236,5 +259,31 @@ class _SymptomCard extends StatelessWidget {
     if (match.fdaReports != null) parts.add('FDA reports: ${match.fdaReports}');
     if (match.boxedWarning) parts.add('Boxed warning');
     return parts.isEmpty ? 'No frequency on the label' : parts.join(' • ');
+  }
+}
+
+/// Notta acil belirti ifadesi bulunduğunda kırmızı uyarı kartları (uygulamanın kendi kontrolü).
+class _LocalRedFlags extends StatelessWidget {
+  const _LocalRedFlags({required this.flags});
+
+  final List<String> flags;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final flag in flags) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(flag, style: Theme.of(context).textTheme.titleMedium),
+          ),
+          AlertCard(
+            alert: alertFor(symptom: flag),
+            subtitle: "Found by the app's own emergency check in your note.",
+          ),
+        ],
+      ],
+    );
   }
 }

@@ -89,6 +89,28 @@ void main() {
     });
   });
 
+  group('redFlagsInNote', () {
+    test('finds chest pain and difficulty breathing in plain words', () {
+      expect(redFlagsInNote('I have chest pain and difficulty breathing'),
+          ['Chest pain', 'Difficulty breathing']);
+    });
+
+    test('ignores case and finds other phrasings', () {
+      expect(redFlagsInNote("I CAN'T BREATHE"), ['Difficulty breathing']);
+      expect(redFlagsInNote('my face is swollen face and tongue'),
+          ['Severe allergic reaction']);
+    });
+
+    test('a normal note has no red flag', () {
+      expect(redFlagsInNote('mild headache after lunch'), isEmpty);
+    });
+
+    test('backend MedDRA names count as the same red flag', () {
+      expect(isSameRedFlag('Difficulty breathing', 'Dyspnoea'), isTrue);
+      expect(isSameRedFlag('Chest pain', 'Dyspnoea'), isFalse);
+    });
+  });
+
   group('Report screen, live view', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -163,6 +185,46 @@ void main() {
 
       expect(find.text('offline'), findsOneWidget);
       expect(find.text('Seek medical help now'), findsNothing);
+    });
+
+    testWidgets(
+        'red flag in the note is shown even when the backend misses it',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        MedicineStorage.storageKey: ['aspirin'],
+        DiaryStorage.storageKey: [
+          _entryJson('I have chest pain and difficulty breathing')
+        ],
+      });
+      // Backend hiçbir belirti bulamadı (boş sonuç), uygulama yine de uyarmalı.
+      final empty = ReportResponse.fromJson(jsonDecode('''
+      {"note": {"text": "x", "method": "dictionary", "symptoms": [],
+                "unmatched": [], "warning": null},
+       "medicines": [], "unknown_medicines": [], "results": []}''')
+          as Map<String, dynamic>);
+      await openReport(tester, FakeApiClient(reportResponse: empty));
+
+      await tester.tap(find.byKey(const Key('checkNoteButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Seek medical help now'), findsNWidgets(2));
+      expect(find.text('No known symptom was found in this note.'),
+          findsNothing);
+    });
+
+    testWidgets('red flag is shown even when the server is not reachable',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        MedicineStorage.storageKey: ['aspirin'],
+        DiaryStorage.storageKey: [_entryJson('I have chest pain')],
+      });
+      await openReport(tester, FakeApiClient(offline: true));
+
+      await tester.tap(find.byKey(const Key('checkNoteButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('offline'), findsOneWidget);
+      expect(find.text('Seek medical help now'), findsOneWidget);
     });
   });
 }
