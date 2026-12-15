@@ -1,6 +1,6 @@
 """Adverse-event report counts from openFDA (FDA Adverse Event Reporting System).
 
-SIDER tells us what the drug label says. openFDA tells us how many reports
+SIDER and OnSIDES tell us what the drug label says. openFDA tells us how many reports
 people and doctors have sent to the FDA about a drug and a side effect.
 
     count_reports("aspirin", "Nausea") -> 28623
@@ -62,7 +62,10 @@ def _ask_openfda(drug_name, side_effect):
         return 0
     if not response.ok:  # rate limit or server error: try again next time
         return None
-    return response.json()["meta"]["results"]["total"]
+    try:
+        return int(response.json()["meta"]["results"]["total"])
+    except (ValueError, KeyError, TypeError):  # an answer we do not understand
+        return None
 
 
 def count_reports(drug_name, side_effect, cache_path=None):

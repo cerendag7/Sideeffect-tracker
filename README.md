@@ -8,11 +8,13 @@ are known side effects of the medicines they take.
 ## How it works
 
 ```
-Mobile app (Flutter)                         Backend (Python, FastAPI)
-  medicine list  ───────────────────────►  /drugs, /drugs/{name}/side-effects
-  daily diary note ──► symptom extraction (Gemini + rapidfuzz) ──► MedDRA side-effect names
-                                       └──►  POST /check  ──► known side effects,
-  side-effect report  ◄──────────────────     label frequency, boxed warnings, FDA report counts
+Mobile app (Flutter)                       Backend (Python, FastAPI)
+  medicine list    ── GET /drugs/{name}/side-effects ──►  drug found? (typos and other names accepted)
+  daily diary note ── POST /report ──────────────────►  1. symptoms from the note (Gemini, Student 2)
+                                                         2. known side effects of the medicines
+                                                            (SIDER + OnSIDES: frequency, boxed warning)
+                                                         3. FDA report counts (openFDA)
+  side-effect report ◄──────────────────────────────── alerts shown by the app's rules
 ```
 
 ## Repository
@@ -21,7 +23,7 @@ Mobile app (Flutter)                         Backend (Python, FastAPI)
 |---|---|---|---|
 | [`backend/`](backend/) | Database (SIDER + OnSIDES → SQLite), openFDA, REST API | Student 1 | `backend/student1` |
 | [`backend/app/symptoms.py`](backend/app/symptoms.py) and its scripts/tests | Symptom extraction from diary notes (Gemini) | Student 2 | `student2-symptoms` |
-| [`mobile/`](mobile/) | Flutter app: medicine list, diary, report, alert rules | Student 3 | `mobile/student3` |
+| [`mobile/`](mobile/) | Flutter app: medicine list, diary, report, alert rules | Student 3 | `mobile/student3`, `mobile/week5-6` |
 
 Each student works on their own branch; work reaches `main` through pull requests.
 See [CONTRIBUTING.md](CONTRIBUTING.md).

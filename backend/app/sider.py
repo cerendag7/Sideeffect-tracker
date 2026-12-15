@@ -13,6 +13,8 @@ from pathlib import Path
 
 from rapidfuzz import fuzz, process
 
+from app.drug_aliases import ALIASES
+
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "sider.db"
 
 # A misspelled name is accepted only if it is at least this similar (0-100).
@@ -20,11 +22,6 @@ DB_PATH = Path(__file__).resolve().parent.parent / "data" / "sider.db"
 # but not "pain" -> "pamine" (80).
 MATCH_CUTOFF = 85
 SUGGEST_CUTOFF = 60  # below MATCH_CUTOFF but above this: offered as "did you mean"
-
-# Names people use that SIDER stores under another name.
-ALIASES = {
-    "paracetamol": "acetaminophen",
-}
 
 QUERY = """
 SELECT se.name,
@@ -36,7 +33,7 @@ SELECT se.name,
 FROM drugs AS d
 JOIN drug_side_effects AS dse ON dse.drug_id = d.id
 JOIN side_effects      AS se  ON se.id = dse.side_effect_id
-WHERE d.name = ?
+WHERE d.name IN ({placeholders})
 """
 
 
@@ -59,7 +56,14 @@ def _connect(db_path=None):
 @lru_cache
 def _drug_names(db_path):
     with closing(_connect(db_path)) as con:
-        return tuple(row[0] for row in con.execute("SELECT DISTINCT name FROM drugs ORDER BY name"))
+        names = {row[0] for row in con.execute("SELECT DISTINCT name FROM drugs")}
+    # "salbutamol" and "albuterol" are one drug: list it once, under its backend name
+    return tuple(sorted({ALIASES.get(name, name) for name in names}))
+
+
+def _all_names_of(name):
+    """The backend name and every other name of the same drug (app/drug_aliases.py)."""
+    return [name] + [other for other, target in ALIASES.items() if target == name]
 
 
 @lru_cache
@@ -69,8 +73,15 @@ def _side_effect_names(db_path):
 
 
 def get_drug_names(db_path=None):
-    """All drug names in the database, A-Z. Read once, then kept in memory."""
+    """All drug names in the database, A-Z, each drug once under its backend
+    name (see app/drug_aliases.py). Read once, then kept in memory."""
     return _drug_names(str(db_path or DB_PATH))
+
+
+def get_aliases(db_path=None):
+    """{other name: backend name} for the drugs that are in the database."""
+    names = set(get_drug_names(db_path))
+    return {other: name for other, name in ALIASES.items() if name in names}
 
 
 def get_side_effect_names(db_path=None):
@@ -81,9 +92,11 @@ def get_side_effect_names(db_path=None):
 def find_drug(drug_name, db_path=None):
     """Find the database name for what the user typed.
 
-    Upper/lower case and extra spaces do not matter, and small spelling
-    mistakes are fixed with fuzzy matching (rapidfuzz):
-        "Aspirin " -> "aspirin",  "ibuprofin" -> "ibuprofen"
+    Upper/lower case and extra spaces do not matter, other names of a drug
+    are accepted, and small spelling mistakes are fixed with fuzzy matching
+    (rapidfuzz):
+        "Aspirin " -> "aspirin",  "ibuprofin" -> "ibuprofen",
+        "Paracetamol" -> "acetaminophen",  "salbutamo" -> "albuterol"
 
     Returns (name, suggestions):
         name        the matched drug name, or None if nothing is close enough
@@ -96,12 +109,19 @@ def find_drug(drug_name, db_path=None):
     if query in names:
         return query, []
 
-    best = process.extractOne(query, names, scorer=fuzz.ratio, score_cutoff=MATCH_CUTOFF)
+    aliases = get_aliases(db_path)
+    choices = list(names) + list(aliases)  # a typo in another name is fixed too
+    best = process.extractOne(query, choices, scorer=fuzz.ratio, score_cutoff=MATCH_CUTOFF)
     if best:
-        return best[0], []
+        return aliases.get(best[0], best[0]), []
 
-    close = process.extract(query, names, scorer=fuzz.ratio, limit=3, score_cutoff=SUGGEST_CUTOFF)
-    return None, [name for name, _score, _index in close]
+    close = process.extract(query, choices, scorer=fuzz.ratio, limit=6, score_cutoff=SUGGEST_CUTOFF)
+    suggestions = []
+    for name, _score, _index in close:
+        name = aliases.get(name, name)
+        if name not in suggestions:
+            suggestions.append(name)
+    return None, suggestions[:3]
 
 
 def get_side_effects(drug_name, db_path=None):
@@ -115,13 +135,15 @@ def get_side_effects(drug_name, db_path=None):
     side effect in its boxed warning, the most serious kind of warning.
     Returns an empty list if the drug is not in the database.
 
-    One drug name can have several ids: two forms of omeprazole in SIDER, or
-    the same drug in both SIDER and OnSIDES. Their side effects are merged;
+    One drug can have several ids: two forms of omeprazole in SIDER, the same
+    drug in both SIDER and OnSIDES, or under two names ("salbutamol" in SIDER,
+    "albuterol" in OnSIDES). Their side effects are merged;
     for a side effect found twice we keep the higher frequency.
     """
     name = drug_name.strip().lower()
+    names = _all_names_of(ALIASES.get(name, name))
     with closing(_connect(db_path)) as con:
-        rows = con.execute(QUERY, (name,)).fetchall()
+        rows = con.execute(QUERY.format(placeholders=", ".join("?" * len(names))), names).fetchall()
 
     merged = {}
     for se_name, text, lower, upper, boxed, source in rows:
