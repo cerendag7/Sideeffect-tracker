@@ -5,6 +5,8 @@ import 'package:side_effect_tracker/app.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
 
+import 'support/fake_api.dart';
+
 void main() {
   test('MedicineStorage saves and loads the list', () async {
     SharedPreferences.setMockInitialValues({});
@@ -22,7 +24,7 @@ void main() {
       MedicineStorage.storageKey: ['Aspirin', 'Ibuprofen'],
     });
 
-    await tester.pumpWidget(const SideEffectTrackerApp());
+    await tester.pumpWidget(SideEffectTrackerApp(api: FakeApiClient()));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(ListTile, 'Aspirin'), findsOneWidget);

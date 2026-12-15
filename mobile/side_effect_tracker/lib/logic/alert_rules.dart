@@ -30,9 +30,14 @@ bool isRedFlag(String symptom) {
   return redFlagSymptoms.any((s) => s.toLowerCase() == key);
 }
 
-/// Uyarı kuralı: önce red-flag kontrolü, sonra sıklık.
+/// Uyarı kuralı: önce red-flag, sonra boxed warning, en son sıklık.
 /// [frequency] null ise belirti, ilacın bilinen yan etkileri arasında yok demektir.
-Alert alertFor({required String symptom, Frequency? frequency}) {
+/// [boxedWarning] true ise belirti ilacın etiketinde en ciddi uyarı bölümünde geçer.
+Alert alertFor({
+  required String symptom,
+  Frequency? frequency,
+  bool boxedWarning = false,
+}) {
   // Kural 1: Red-flag belirti -> sıklık ne olursa olsun acil uyarı.
   if (isRedFlag(symptom)) {
     return Alert(
@@ -43,23 +48,42 @@ Alert alertFor({required String symptom, Frequency? frequency}) {
     );
   }
 
-  // switch ifadesi: Dart her durumun (common, rare, null) ele alındığını derlerken kontrol eder.
+  // Kural 2: Etiketin boxed warning bölümünde geçiyorsa sıklık ne olursa olsun ciddi uyarı.
+  if (boxedWarning) {
+    return Alert(
+      level: AlertLevel.warning,
+      title: 'Serious warning on the label',
+      message: '$symptom is named in the boxed warning on the label of this '
+          'medicine, the most serious kind of label warning. '
+          'Talk to your doctor or pharmacist.',
+    );
+  }
+
+  // switch ifadesi: Dart her durumun (common, rare, unknown, null) ele alındığını
+  // derlerken kontrol eder.
   return switch (frequency) {
-    // Kural 2: Nadir yan etki -> uyarı, doktora danış.
+    // Kural 3: Nadir yan etki -> uyarı, doktora danış.
     Frequency.rare => Alert(
         level: AlertLevel.warning,
         title: 'Rare side effect',
         message: '$symptom is a rare side effect. '
             'Contact your doctor or pharmacist.',
       ),
-    // Kural 3: Sık görülen yan etki -> bilgi notu.
+    // Kural 4: Sık görülen yan etki -> bilgi notu.
     Frequency.common => Alert(
         level: AlertLevel.info,
         title: 'Common side effect',
         message: '$symptom is a common side effect. '
             'Tell your doctor if it continues or gets worse.',
       ),
-    // Kural 4: Bilinen yan etki değil -> bilgi notu.
+    // Kural 5: Bilinen yan etki ama etikette sıklık yok -> bilgi notu.
+    Frequency.unknown => Alert(
+        level: AlertLevel.info,
+        title: 'Known side effect',
+        message: '$symptom is a listed side effect, but the label gives no '
+            'frequency. Tell your doctor if it continues or gets worse.',
+      ),
+    // Kural 6: Bilinen yan etki değil -> bilgi notu.
     null => Alert(
         level: AlertLevel.info,
         title: 'Not a listed side effect',
@@ -94,6 +118,12 @@ const List<AlertRule> alertRulesTable = [
     level: AlertLevel.urgent,
   ),
   AlertRule(
+    symptomType: 'Side effect in the boxed warning of the label',
+    frequency: 'Any',
+    whenShown: 'Always, in orange: serious label warning, talk to your doctor',
+    level: AlertLevel.warning,
+  ),
+  AlertRule(
     symptomType: 'Known side effect',
     frequency: 'Rare',
     whenShown: 'Always: contact your doctor or pharmacist',
@@ -102,6 +132,12 @@ const List<AlertRule> alertRulesTable = [
   AlertRule(
     symptomType: 'Known side effect',
     frequency: 'Common',
+    whenShown: 'Info note: tell your doctor if it continues or gets worse',
+    level: AlertLevel.info,
+  ),
+  AlertRule(
+    symptomType: 'Known side effect',
+    frequency: 'Unknown (label gives none)',
     whenShown: 'Info note: tell your doctor if it continues or gets worse',
     level: AlertLevel.info,
   ),
