@@ -1,7 +1,22 @@
 # Symptom extraction — Student 2 (weeks 1–6)
 
 How well does `extract_symptoms()` (`app/symptoms.py`) find the symptoms in a diary note?
-We test it on 50 hand-labelled notes in [`tests/test_notes.json`](../tests/test_notes.json).
+We test it on 100 hand-labelled notes in [`tests/test_notes.json`](../tests/test_notes.json)
+and compare the two methods, the keyword dictionary and Gemini, with precision and recall.
+
+## What the project asks of Student 2
+
+| Project sheet | Where |
+|---|---|
+| Detect symptoms in free-text diary notes | `extract_symptoms()` in `app/symptoms.py` |
+| Map everyday words ("my head is spinning") to standard side-effect terms | Gemini prompt + `match_term_to_sider` (rapidfuzz) + Student 1's `to_preferred_term` + `DICTIONARY_MAP` |
+| Build a simple dictionary method first | `extract_with_dictionary()` and `DICTIONARY_MAP` in `app/symptoms.py` |
+| Then a Gemini method | `extract_symptoms()`, prompts `v1` and `v2` |
+| Compare them (precision and recall) | `scripts/gemini_evaluate.py` → `evaluation/accuracy_before_after.md` |
+| About 100 example sentences to test both | `tests/test_notes.json`, 100 notes |
+| Deliverable: symptom detection module | `app/symptoms.py`, used by Student 1's `POST /report` |
+| Deliverable: test set | `tests/test_notes.json` |
+| Deliverable: comparison of the two methods | `evaluation/accuracy_before_after.md` (written by the script) |
 
 ## Student 2 files and weeks
 
@@ -9,11 +24,11 @@ All scripts run from the `backend` folder, e.g. `python scripts/gemini_hello.py`
 
 | Week | Task | File | Show at the meeting |
 |---|---|---|---|
-| 1 | first Gemini call | `scripts/gemini_hello.py` | script running live |
+| 1 | first Gemini call | `scripts/gemini_hello.py` → `evaluation/logs/week1_gemini_hello.txt` | script running live |
 | 2 | prompt that returns symptoms as JSON, 10 notes | `app/symptoms.py` (prompt), `scripts/gemini_prompt_test.py` → `evaluation/week2_outputs.md` | 10 notes and Gemini's output |
-| 3 | match Gemini's terms to Student 1's database (rapidfuzz) | `app/symptoms.py` (`load_sider_terms`, `match_term_to_sider`), `scripts/gemini_match_demo.py` | 'I feel dizzy' → 'Dizziness' |
+| 3 | match Gemini's terms to Student 1's database (rapidfuzz) | `app/symptoms.py` (`load_sider_terms`, `match_term_to_sider`), `scripts/gemini_match_demo.py` → `evaluation/logs/week3_match_demo.txt` | 'I feel dizzy' → 'Dizziness' |
 | 4 | `extract_symptoms(text)` with error handling, 25 test notes | `app/symptoms.py`, `tests/test_symptoms.py`, `tests/test_notes.json` | working function, 25 notes |
-| 5 | 50 notes, evaluation, accuracy table | `tests/test_notes.json`, `scripts/gemini_evaluate.py` → `evaluation/results/v1.md` | accuracy table |
+| 5 | 50 notes, evaluation, accuracy table (extended to 100 notes for the project sheet) | `tests/test_notes.json`, `scripts/gemini_evaluate.py` → `evaluation/results/v1.md` | accuracy table |
 | 6 | study mistakes, improve prompt, evaluate again | `app/symptoms.py` (prompt v2), `evaluation/results/v2.md`, `evaluation/accuracy_before_after.md` | before/after table |
 
 `extract_symptoms()` returns `{"symptoms", "unmatched", "gemini_terms", "error", "message"}`.
@@ -26,17 +41,41 @@ uses this for `POST /report` and falls back to `extract_with_dictionary()` when 
 |---|---|---|
 | 1–25 | 4 | one or two symptoms in everyday words; notes with no symptoms; an empty note |
 | 26–50 | 5 | harder cases: symptoms that are over, other people's symptoms, worries ("might make my hair fall out"), the disease a drug is taken for, spelling mistakes ("nausous", "hedache"), three symptoms in one note, the same symptom repeated, an instruction hidden in the note |
+| 51–100 | 6 | the same kinds of notes, written after the dictionary and prompt v2 were finished |
 
 `expected` uses MedDRA preferred terms, the same names as in our database (`GET /side-effects`).
+17 of the 100 notes have no symptom, so wrong extra symptoms are measured too.
 
-## Run it
+**Development and test set.** Notes 1–50 (`"split": "dev"`) were used while building the dictionary
+and prompt v2, so both methods are expected to do well on them. Notes 51–100 (`"split": "test"`) were
+written afterwards and never used to change the code. Every table shows the two sets separately;
+**the test set is the fair comparison of the methods.** Do not change the code or the dictionary
+because of a mistake on notes 51–100: that would make the test set a development set.
+
+## Run everything (weeks 1-6) with one command
+
+On a computer with the project, after Student 1's setup in `backend/README.md`
+(virtual environment, `pip install -r backend/requirements.txt`, `data/sider.db` built):
+
+```
+cd backend
+$env:GEMINI_API_KEY="your key"        # Windows PowerShell (macOS/Linux: export GEMINI_API_KEY="your key")
+python scripts/gemini_run_all.py
+```
+
+It runs weeks 1, 2 and 3, then the dictionary, v1 and v2 on all 100 notes, then the comparison,
+and saves everything in `backend/evaluation/` (about 210 Gemini calls, roughly 25 minutes).
+If it ends with `NOT FINISHED` (usually the free daily quota), run the same command again later:
+finished parts are skipped. Never commit the key. Then upload the `evaluation` folder.
+
+## Run it step by step
 
 From the `backend` folder, with `data/sider.db` built and `GEMINI_API_KEY` set:
 
 ```
 python -m scripts.gemini_evaluate --method dictionary   # keyword method, no Gemini, a few seconds
-python -m scripts.gemini_evaluate --method v1           # week 5: weeks 2-5 prompt (~5 min)
-python -m scripts.gemini_evaluate --method v2           # week 6: improved prompt  (~5 min)
+python -m scripts.gemini_evaluate --method v1           # week 5: weeks 2-5 prompt (~10 min)
+python -m scripts.gemini_evaluate --method v2           # week 6: improved prompt  (~10 min)
 python -m scripts.gemini_evaluate --compare dictionary v1 v2
 ```
 
@@ -53,7 +92,7 @@ Output:
 |---|---|---|
 | `results/v1.md` | 5 | accuracy table (correct, missed, wrong) |
 | `results/v2.md` | 6 | accuracy table after the prompt change |
-| `accuracy_before_after.md` | 6 | before/after accuracy table |
+| `accuracy_before_after.md` | 6 | comparison of dictionary, v1 and v2 on the test set, the development set and all notes |
 
 ## Numbers
 
@@ -82,6 +121,7 @@ may be a side effect. So look at recall first.
 | Disease the drug is for counted | 26 "metformin for my diabetes" | rule + example |
 | Two symptoms in one phrase, one missed | 8 "itchy red hives" | rule + example: split into Pruritus and Urticaria |
 | Non-MedDRA name, not matched | "Sweating", "Sleepiness" | list of preferred terms in British spelling (`Diarrhoea`, `Dyspnoea`) |
+| US spelling, word order or another name, not matched | "Blurred vision", "Peripheral edema", "Fever" | code: `extract_symptoms` also uses Student 1's `to_preferred_term` (`scripts/meddra_synonyms.py`), the same rules used for the drug labels |
 | Everyday phrase not matched | `phrase` "drowsy", guess not a database name | code: `extract_symptoms` now also looks the phrase up in `DICTIONARY_MAP` |
 
 After running v1, read the **Mistakes** section in `results/v1.md`. If a mistake type is not in
@@ -91,5 +131,5 @@ Do not change the test notes to match the model's answers.
 ## Tests
 
 `tests/test_symptoms.py` also checks the evaluation without Gemini: the test notes file
-(50 notes, ids 1–50), the scoring numbers, the prompt version switch and the reports written
+(100 notes, ids 1–100, dev and test sets), the scoring numbers, the prompt version switch and the reports written
 with a fake Gemini. `python -m pytest` from the `backend` folder.

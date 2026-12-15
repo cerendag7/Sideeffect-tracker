@@ -1,4 +1,8 @@
-"""Weeks 5-6: evaluate symptom extraction on the 50 hand-labelled test notes.
+"""Evaluate symptom extraction on the 100 hand-labelled test notes and compare the methods.
+
+Notes 1-50 ("dev") were used while building the dictionary and prompt v2.
+Notes 51-100 ("test") were written afterwards and never used to change the code,
+so the test-set numbers are the fair comparison of the dictionary and Gemini methods.
 
 For every note in tests/test_notes.json the extracted symptoms are compared
 with the expected ones:
@@ -45,6 +49,21 @@ from app.symptoms import (  # noqa: E402
 NOTES_PATH = BACKEND_DIR / "tests" / "test_notes.json"
 RESULTS_DIR = BACKEND_DIR / "evaluation" / "results"
 METHODS = ["dictionary", *sorted(PROMPT_VERSIONS)]
+SPLITS = [  # (key, label) in the order the tables show them
+    ("test", "Test set: notes 51-100, not used while developing"),
+    ("dev", "Development set: notes 1-50"),
+    ("all", "All notes"),
+]
+
+
+def summarize_splits(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """summarize() for each split; a split with no notes (e.g. --ids) is left out."""
+    out = {}
+    for key, _ in SPLITS:
+        part = rows if key == "all" else [r for r in rows if r.get("split", "dev") == key]
+        if part:
+            out[key] = summarize(part)
+    return out
 
 
 # ---------------------------------------------------------------- scoring
@@ -123,6 +142,7 @@ def run_method(method: str, notes: list[dict[str, Any]], terms: list[str], *,
                verbose: bool = True) -> list[dict[str, Any]]:
     """Extract symptoms from every note with one method and score them."""
     rows = []
+    failures_in_a_row = 0
     for i, item in enumerate(notes):
         note = item["note"]
         if method == "dictionary":
@@ -136,13 +156,20 @@ def run_method(method: str, notes: list[dict[str, Any]], terms: list[str], *,
                 time.sleep(delay)
 
         row = {
-            "id": item["id"], "method": method, "note": note, "expected": item["expected"],
+            "id": item["id"], "split": item.get("split", "dev"), "method": method, "note": note, "expected": item["expected"],
             "found": res["symptoms"], "unmatched": res["unmatched"],
             "gemini_terms": res["gemini_terms"], "error": res["error"],
             "message": res["message"],
             **score_note(item["expected"], res["symptoms"]),
         }
         rows.append(row)
+        # Wrong key, no internet or no quota: stop instead of failing on every note.
+        if res["error"] == "api_error":
+            failures_in_a_row += 1
+            if failures_in_a_row >= 3 and all(r["error"] in ("api_error", "empty_note") for r in rows):
+                raise SystemExit(f"Gemini failed 3 times in a row, stopping: {res['message']}")
+        elif res["error"] != "empty_note":
+            failures_in_a_row = 0
         if verbose:
             mark = "OK " if not row["missed"] and not row["wrong"] else "ERR"
             extra = f"  [{res['error']}]" if res["error"] else ""
@@ -174,14 +201,18 @@ TABLE_KEY = """- **Correct**: expected symptoms that were found. **Missed**: exp
 
 def write_run_report(method: str, rows: list[dict[str, Any]], meta: dict[str, Any]) -> Path:
     s = summarize(rows)
+    by_split = summarize_splits(rows)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     (RESULTS_DIR / f"{method}.json").write_text(
-        json.dumps({"meta": meta, "summary": s, "rows": rows}, indent=2, ensure_ascii=False),
+        json.dumps({"meta": meta, "summary": s, "by_split": by_split, "rows": rows},
+                   indent=2, ensure_ascii=False),
         encoding="utf-8")
 
     lines = [f"# Symptom extraction accuracy — `{method}`", "",
              f"Run: {meta['date']} · model: {meta['model']} · notes: {s['notes']}", "",
-             TABLE_HEADER, _table_rows(method, s), "", TABLE_KEY, "", "## Mistakes", ""]
+             TABLE_HEADER]
+    lines += [_table_rows(label, by_split[key]) for key, label in SPLITS if key in by_split]
+    lines += ["", TABLE_KEY, "", "## Mistakes", ""]
     bad = [r for r in rows if r["missed"] or r["wrong"]]
     if not bad:
         lines.append("None.")
@@ -209,15 +240,25 @@ def write_run_report(method: str, rows: list[dict[str, Any]], meta: dict[str, An
 
 def write_comparison(methods: list[str]) -> Path:
     """Before/after table from saved runs (no Gemini calls)."""
-    lines = ["# Symptom extraction — before/after accuracy", "", TABLE_HEADER]
+    lines = ["# Symptom extraction — comparison of the methods", "",
+             "`dictionary` = keyword method, `v1` = Gemini with the weeks 2-5 prompt, "
+             "`v2` = Gemini with the improved week 6 prompt.", ""]
     runs = {}
     for m in methods:
         f = RESULTS_DIR / f"{m}.json"
         if not f.exists():
             raise SystemExit(f"No saved run for '{m}'. Run: python -m scripts.gemini_evaluate --method {m}")
         runs[m] = json.loads(f.read_text(encoding="utf-8"))
-        lines.append(_table_rows(m, runs[m]["summary"]))
-    lines += ["", TABLE_KEY, ""]
+    for key, label in SPLITS:
+        present = [m for m in methods if key in runs[m].get("by_split", {"all": 1})]
+        if not present:
+            continue
+        lines += [f"## {label}", "", TABLE_HEADER]
+        for m in present:
+            summary = runs[m]["by_split"][key] if "by_split" in runs[m] else runs[m]["summary"]
+            lines.append(_table_rows(m, summary))
+        lines.append("")
+    lines += [TABLE_KEY, ""]
     for m, data in runs.items():
         lines.append(f"- `{m}`: {data['meta']['date']}, model {data['meta']['model']}")
 
@@ -278,7 +319,12 @@ def main(argv: list[str] | None = None) -> None:
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
     path = write_run_report(args.method, rows, meta)
     s = summarize(rows)
-    print(f"\nprecision {_pct(s['precision'])}  recall {_pct(s['recall'])}  F1 {_pct(s['f1'])}  "
+    for key, label in SPLITS:
+        part = summarize_splits(rows).get(key)
+        if part and key != "all":
+            print(f"{label}: precision {_pct(part['precision'])}  recall {_pct(part['recall'])}  "
+                  f"F1 {_pct(part['f1'])}")
+    print(f"\nAll notes: precision {_pct(s['precision'])}  recall {_pct(s['recall'])}  F1 {_pct(s['f1'])}  "
           f"fully right {s['exact_notes']}/{s['notes']}  errors {s['errors']}")
     print("Wrote", path)
 
