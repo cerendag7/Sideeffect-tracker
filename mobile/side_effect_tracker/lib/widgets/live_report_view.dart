@@ -226,6 +226,12 @@ class _SymptomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final alert = alertForResult(result);
+    // Bilgi kartı zaten "listede yok" der; ek satır sadece acil kartta gerekir,
+    // çünkü acil mesaj bu belirtinin ilaçta listelenmediğini söylemez.
+    final showNotListedNote =
+        !result.isKnownSideEffect && alert.level == AlertLevel.urgent;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -237,10 +243,10 @@ class _SymptomCard extends StatelessWidget {
           ),
         ),
         AlertCard(
-          alert: alertForResult(result),
-          subtitle: result.isKnownSideEffect
-              ? null
-              : 'Not a listed side effect of your medicines.',
+          alert: alert,
+          subtitle: showNotListedNote
+              ? 'Not a listed side effect of your medicines.'
+              : null,
         ),
         for (final match in result.matches)
           ListTile(

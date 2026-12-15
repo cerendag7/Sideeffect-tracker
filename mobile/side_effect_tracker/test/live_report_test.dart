@@ -187,6 +187,30 @@ void main() {
       expect(find.text('Seek medical help now'), findsNothing);
     });
 
+    testWidgets('a not-listed symptom gets one info card without a repeated line',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        MedicineStorage.storageKey: ['aspirin'],
+        DiaryStorage.storageKey: [_entryJson('I could not sleep')],
+      });
+      final insomnia = ReportResponse.fromJson(jsonDecode('''
+      {"note": {"text": "x", "method": "gemini", "symptoms": ["Insomnia"],
+                "unmatched": [], "warning": null},
+       "medicines": [], "unknown_medicines": [],
+       "results": [{"symptom": "Insomnia", "known_term": true,
+                    "is_known_side_effect": false, "matches": []}]}''')
+          as Map<String, dynamic>);
+      await openReport(tester, FakeApiClient(reportResponse: insomnia));
+
+      await tester.tap(find.byKey(const Key('checkNoteButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not a listed side effect'), findsOneWidget);
+      expect(find.text('Not a listed side effect of your medicines.'),
+          findsNothing);
+      expect(find.text('Symptoms found with Gemini.'), findsOneWidget);
+    });
+
     testWidgets(
         'red flag in the note is shown even when the backend misses it',
         (tester) async {
