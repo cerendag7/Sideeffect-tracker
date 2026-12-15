@@ -18,7 +18,12 @@ from typing import Any, Callable
 
 from rapidfuzz import fuzz, process
 
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+try:  # Student 1's MedDRA name rules, the same ones build_db.py uses for OnSIDES
+    from scripts.meddra_synonyms import to_preferred_term
+except ImportError:  # backend folder not on the path: skip this matching step
+    to_preferred_term = None
+
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "sider.db"
 MATCH_CUTOFF = 90.0
 RETRY_STATUS_CODES = (429, 503)
@@ -149,6 +154,25 @@ DICTIONARY_MAP: dict[str, str] = {
     "somnolence": "Somnolence",
     "anxiety": "Anxiety",
     "anxious": "Anxiety",
+    # Emergency symptoms: Student 3's red-flag alert rules need these to be found
+    # even without a Gemini key (POST /report falls back to this dictionary).
+    "chest pain": "Chest pain",
+    "chest tightness": "Chest pain",
+    "difficulty breathing": "Dyspnoea",
+    "breathing difficulty": "Dyspnoea",
+    "trouble breathing": "Dyspnoea",
+    "shortness of breath": "Dyspnoea",
+    "hard to breathe": "Dyspnoea",
+    "can't breathe": "Dyspnoea",
+    "cant breathe": "Dyspnoea",
+    "cannot breathe": "Dyspnoea",
+    "allergic reaction": "Hypersensitivity",
+    "swollen face": "Swelling face",
+    "swollen tongue": "Angioedema",
+    "swollen lips": "Angioedema",
+    "throat swelling": "Angioedema",
+    "anaphylaxis": "Anaphylactic reaction",
+    "anaphylactic reaction": "Anaphylactic reaction",
 }
 
 _NEGATION_CUE = (
@@ -255,6 +279,20 @@ def match_term_to_sider(
         if not _has_opposite_polarity(cleaned, choice):
             return lower_map[choice], round(float(score), 2)
     return None, 0.0
+
+
+def _meddra_lookup(text: str, sider_terms: list[str]) -> str | None:
+    """Map US spelling, word order and common synonyms to a database name.
+
+    Uses Student 1's to_preferred_term (scripts/meddra_synonyms.py), so diary notes and
+    drug labels follow the same rules: "Blurred vision" -> "Vision blurred",
+    "Peripheral edema" -> "Oedema peripheral", "Fever" -> "Pyrexia".
+    """
+    if to_preferred_term is None or not text:
+        return None
+    lookup = {t.lower(): t for t in sider_terms}
+    key = to_preferred_term(_clean_text(text), lookup)
+    return lookup.get(key) if key else None
 
 
 def _dictionary_lookup(text: str, sider_terms: list[str]) -> str | None:
@@ -433,9 +471,10 @@ def extract_symptoms(
         if mapped is None and phrase and phrase.lower() != guess.lower():
             mapped, _ = match_term_to_sider(phrase, terms, cutoff=MATCH_CUTOFF)
         if mapped is None:
-            # Week 6: Gemini sometimes gives a non-MedDRA guess ("Sleepiness") for an
-            # everyday phrase we already know ("drowsy" -> Somnolence).
-            mapped = _dictionary_lookup(guess, terms) or _dictionary_lookup(phrase, terms)
+            # Week 6: Gemini sometimes answers with US spelling or another word order
+            # ("Blurred vision") or a non-MedDRA name ("Sleepiness", "Fever").
+            mapped = (_meddra_lookup(guess, terms) or _meddra_lookup(phrase, terms)
+                      or _dictionary_lookup(guess, terms) or _dictionary_lookup(phrase, terms))
 
         if mapped:
             if mapped not in matched:

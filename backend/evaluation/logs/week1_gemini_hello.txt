@@ -1,0 +1,6 @@
+Model: gemini-3.5-flash-lite
+Input: My head is spinning after taking my morning pill.
+Raw response:
+ Based on the note provided, the symptom is:
+
+* **Head spinning** (dizziness/vertigo)

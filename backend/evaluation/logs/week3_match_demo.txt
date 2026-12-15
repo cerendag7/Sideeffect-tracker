@@ -1,0 +1,15 @@
+5113 side-effect names in the database.
+
+Part 1: rapidfuzz matching (cutoff 90)
+  'dizziness'    -> 'Dizziness' (100.0)
+  'DIZZINESS'    -> 'Dizziness' (100.0)
+  'Dizzines'     -> 'Dizziness' (94.12)
+  'Diarrhea'     -> 'Diarrhoea' (94.12)
+  'Headach'      -> 'Headache' (93.33)
+  'Dyspnea'      -> 'Dyspnoea' (93.33)
+  'Nausia'       -> None (0.0)
+
+Part 2: sentence -> Gemini -> database name
+  'I feel dizzy' -> Gemini ['Dizziness'] -> ['Dizziness']
+  'My stomach hurts and I feel queasy' -> Gemini ['Abdominal pain', 'Nausea'] -> ['Abdominal pain', 'Nausea']
+  'No headache today' -> Gemini [] -> []
