@@ -82,6 +82,7 @@ may be a side effect. So look at recall first.
 | Disease the drug is for counted | 26 "metformin for my diabetes" | rule + example |
 | Two symptoms in one phrase, one missed | 8 "itchy red hives" | rule + example: split into Pruritus and Urticaria |
 | Non-MedDRA name, not matched | "Sweating", "Sleepiness" | list of preferred terms in British spelling (`Diarrhoea`, `Dyspnoea`) |
+| US spelling, word order or another name, not matched | "Blurred vision", "Peripheral edema", "Fever" | code: `extract_symptoms` also uses Student 1's `to_preferred_term` (`scripts/meddra_synonyms.py`), the same rules used for the drug labels |
 | Everyday phrase not matched | `phrase` "drowsy", guess not a database name | code: `extract_symptoms` now also looks the phrase up in `DICTIONARY_MAP` |
 
 After running v1, read the **Mistakes** section in `results/v1.md`. If a mistake type is not in
