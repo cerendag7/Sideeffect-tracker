@@ -117,7 +117,7 @@ and `results/`.
 
 | Method | Precision | Recall | F1 |
 |---|---|---|---|
-| Dictionary | 77.8% | 43.8% | 56.0% |
+| Dictionary | 79.4% | 56.2% | 65.9% |
 | Gemini, prompt v1 | 93.9% | 95.8% | 94.8% |
 | Gemini, prompt v2 | 100.0% | 97.9% | 98.9% |
 
@@ -125,12 +125,12 @@ and `results/`.
 
 | Method | Precision | Recall | F1 | Notes fully right |
 |---|---|---|---|---|
-| Dictionary | 85.7% | 47.5% | 61.1% | 51/100 |
+| Dictionary | 83.8% | 56.4% | 67.5% | 57/100 |
 | Gemini, prompt v1 | 91.3% | 93.1% | 92.2% | 91/100 |
 | Gemini, prompt v2 | 99.0% | 99.0% | 99.0% | 98/100 |
 
 What this shows:
-- The dictionary is precise but misses more than half of the symptoms: it only knows the exact
+- The dictionary is precise but misses almost half of the symptoms: it only knows the exact
   phrases in `DICTIONARY_MAP`. It also fails on the test set where a symptom is denied in a way it
   does not recognise ("has completely cleared up", "worried that … could give me diarrhea").
 - Gemini finds almost every symptom, including everyday and misspelled wording.
@@ -140,6 +140,17 @@ What this shows:
   difference of one or two notes is not meaningful. One person wrote the expected answers.
 - When Gemini cannot be used, `POST /report` falls back to the dictionary, which is why the
   dictionary includes the emergency phrases (chest pain, difficulty breathing, allergic reaction).
+- 16 December: during app testing Student 1 found phrases the dictionary missed ("feel a bit
+  sick", "fever", "bleeding") and a bug: "I was never this tired" was treated as a negation.
+  Both were fixed, more common everyday words were added ("nauseous", "vomited", "cough",
+  "sleepy", "exhausted", "itching", "sweating", "weak"), and the dictionary was run again
+  (the Gemini runs are unchanged). The dictionary numbers above are the new ones.
+  - Some of these words also appear in test notes, so the dictionary's test-set numbers are now
+    a little optimistic. This only makes the baseline stronger; Gemini is still far better.
+  - The new words also show the limits of keywords: "My son has a fever" (note 28) and "My mother
+    felt nauseous" (note 71) are counted for the user, and "Nose started bleeding" (note 36)
+    becomes Haemorrhage instead of Epistaxis. Gemini gets all three right. The words are kept,
+    because for the fallback, finding a symptom matters more than these mistakes.
 
 ## Week 6: the mistakes of prompt v1 and what changed in v2
 
