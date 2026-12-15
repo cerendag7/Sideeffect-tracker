@@ -1,7 +1,7 @@
 name: side_effect_tracker
 description: "SideEffect Tracker - Flutter mobile app (Student 3)."
 publish_to: 'none'
-version: 0.4.0+4
+version: 0.6.0+6
 
 environment:
   sdk: ^3.5.0
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   shared_preferences: ^2.3.0
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:

@@ -27,6 +27,12 @@ class MedicineStore {
     return AddMedicineResult.added;
   }
 
+  /// Bu ilaç zaten listede mi? (büyük/küçük harf ve fazla boşluk önemsiz)
+  bool contains(String rawName) {
+    final key = normalize(rawName);
+    return _medicines.any((m) => normalize(m) == key);
+  }
+
   void remove(String name) {
     _medicines.remove(name);
   }

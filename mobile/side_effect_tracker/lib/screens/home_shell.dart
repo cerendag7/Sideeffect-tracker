@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/screens/daily_diary_screen.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
 import 'package:side_effect_tracker/screens/side_effect_report_screen.dart';
 
 /// Alt menülü ana iskelet: 3 ekran arasında geçişi yönetir.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.api});
+
+  /// Testte sahte backend verilir; boşsa gerçek ApiClient kullanılır.
+  final ApiClient? api;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -14,12 +18,15 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
+  // Tek ApiClient, ilaç ve rapor ekranı tarafından paylaşılır.
+  late final ApiClient _api = widget.api ?? ApiClient();
+
   // IndexedStack ile tüm ekranlar canlı kalır:
   // sekme değişince eklenen ilaçlar veya yazılan metin kaybolmaz.
-  static const List<Widget> _screens = [
-    MedicineListScreen(),
-    DailyDiaryScreen(),
-    SideEffectReportScreen(),
+  late final List<Widget> _screens = [
+    MedicineListScreen(api: _api),
+    const DailyDiaryScreen(),
+    SideEffectReportScreen(api: _api),
   ];
 
   @override

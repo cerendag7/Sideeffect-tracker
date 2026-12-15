@@ -1,7 +1,9 @@
 /// Yan etki sıklığı. Etiket ekranda aynen gösterilir.
+/// Unknown: ilaç etiketinde sıklık bilgisi yok (backend `null` gönderir).
 enum Frequency {
   common('Common'),
-  rare('Rare');
+  rare('Rare'),
+  unknown('Unknown');
 
   const Frequency(this.label);
   final String label;
