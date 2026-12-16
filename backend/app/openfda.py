@@ -1,6 +1,6 @@
 """Adverse-event report counts from openFDA (FDA Adverse Event Reporting System).
 
-SIDER tells us what the drug label says. openFDA tells us how many reports
+SIDER and OnSIDES tell us what the drug label says. openFDA tells us how many reports
 people and doctors have sent to the FDA about a drug and a side effect.
 
     count_reports("aspirin", "Nausea") -> 28623
@@ -23,6 +23,7 @@ Limits
 
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import requests
@@ -61,16 +62,19 @@ def _ask_openfda(drug_name, side_effect):
         return 0
     if not response.ok:  # rate limit or server error: try again next time
         return None
-    return response.json()["meta"]["results"]["total"]
+    try:
+        return int(response.json()["meta"]["results"]["total"])
+    except (ValueError, KeyError, TypeError):  # an answer we do not understand
+        return None
 
 
-def count_reports(drug_name, side_effect, cache_path=CACHE_PATH):
+def count_reports(drug_name, side_effect, cache_path=None):
     """Number of FDA reports for a drug and a side effect.
 
     Returns an int, or None when openFDA could not be reached (the API then
     still works, just without this number).
     """
-    with _connect(cache_path) as con:
+    with closing(_connect(cache_path or CACHE_PATH)) as con, con:
         row = con.execute(
             "SELECT reports FROM report_counts WHERE drug = ? AND side_effect = ?",
             (drug_name, side_effect),
@@ -81,6 +85,6 @@ def count_reports(drug_name, side_effect, cache_path=CACHE_PATH):
         reports = _ask_openfda(drug_name, side_effect)
         if reports is not None:  # do not cache failures
             con.execute(
-                "INSERT INTO report_counts VALUES (?, ?, ?)", (drug_name, side_effect, reports)
+                "INSERT OR REPLACE INTO report_counts VALUES (?, ?, ?)", (drug_name, side_effect, reports)
             )
         return reports
