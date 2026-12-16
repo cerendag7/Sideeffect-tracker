@@ -33,8 +33,13 @@ Environment variables (never commit their values):
 
 | Variable | Needed for | Without it |
 |---|---|---|
-| `GEMINI_API_KEY` | `POST /report` symptom extraction with Gemini | `/report` still works with simple keyword matching and says so in `note.warning` |
+| `GEMINI_API_KEY` | `POST /report` symptom extraction with Gemini (free key: <https://aistudio.google.com/apikey>) | `/report` still works with simple keyword matching and says so in `note.warning` |
+| `GEMINI_MODEL` | another Gemini model | `gemini-3.5-flash-lite` (`gemini-2.5-flash` is closed to new users) |
+| `GEMINI_PROMPT_VERSION` | `v1` to use the older prompt (see `evaluation/README.md`) | `v2`, the improved prompt |
 | `OPENFDA_API_KEY` | more than 1,000 openFDA requests per day (free at open.fda.gov) | works, within that limit |
+
+Set a variable in the same terminal, before `uvicorn`: `$env:GEMINI_API_KEY="..."` on Windows
+PowerShell, `export GEMINI_API_KEY="..."` on macOS/Linux. It is gone when the terminal closes.
 
 ## Tests
 
@@ -51,6 +56,10 @@ so they need no data files, no keys and no internet.
 
 Drug names: upper/lower case and small spelling mistakes are accepted (`Aspirn` → `aspirin`).
 Symptom names: must be side-effect names from our database (from `GET /side-effects`); case does not matter.
+
+### `GET /`
+
+Checks that the server is running: `{"status": "ok", "docs": "/docs"}`.
 
 ### `GET /drugs?search=asp&limit=20`
 
@@ -197,9 +206,11 @@ Empty note → **400** `{"detail": {"message": "Diary note is empty."}}`.
 | `app/openfda.py` | openFDA report counts with cache |
 | `app/check.py` | medicines + symptoms → known side effects |
 | `app/report.py` | diary note → symptoms (Student 2's module) → report |
-| `app/symptoms.py` | symptom extraction with Gemini (Student 2) |
+| `app/symptoms.py` | symptom extraction: Gemini, keyword dictionary fallback, matching to our side-effect names (Student 2) |
 | `scripts/download_sider.py` | downloads SIDER, rebuilds drug names from PubChem |
 | `scripts/download_onsides.py` | downloads the OnSIDES data release |
 | `scripts/build_db.py` | builds `data/sider.db` from SIDER and OnSIDES |
-| `scripts/meddra_synonyms.py` | maps OnSIDES terms ("Bleeding") to MedDRA preferred terms ("Haemorrhage") |
-| `tests/` | `test_api.py`, `test_openfda.py`, `test_meddra_synonyms.py` (backend), `test_symptoms.py` (Student 2) |
+| `scripts/meddra_synonyms.py` | maps OnSIDES terms ("Bleeding") to MedDRA preferred terms ("Haemorrhage"); also used by `app/symptoms.py` |
+| `scripts/gemini_*.py` | Student 2: first Gemini call, prompt test, matching demo, evaluation (`gemini_run_all.py` runs them all) |
+| `evaluation/` | Student 2: accuracy of the dictionary and Gemini methods on 100 notes, and the mistakes |
+| `tests/` | `test_api.py`, `test_openfda.py`, `test_meddra_synonyms.py` (backend), `test_symptoms.py` and `test_notes.json` (Student 2) |
