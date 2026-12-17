@@ -14,7 +14,7 @@
 
 | Method | Correct | Missed | Wrong | Precision | Recall | F1 | Notes fully right | No-symptom notes left empty | Gemini errors |
 |---|---|---|---|---|---|---|---|---|---|
-| dictionary | 30 | 23 | 4 | 88.2% | 56.6% | 69.0% | 30/50 | 7/8 | 0 |
+| dictionary | 33 | 20 | 4 | 89.2% | 62.3% | 73.3% | 32/50 | 7/8 | 0 |
 | v1 | 48 | 5 | 6 | 88.9% | 90.6% | 89.7% | 44/50 | 8/8 | 0 |
 | v2 | 53 | 0 | 1 | 98.1% | 100.0% | 99.1% | 49/50 | 8/8 | 0 |
 
@@ -22,7 +22,7 @@
 
 | Method | Correct | Missed | Wrong | Precision | Recall | F1 | Notes fully right | No-symptom notes left empty | Gemini errors |
 |---|---|---|---|---|---|---|---|---|---|
-| dictionary | 57 | 44 | 11 | 83.8% | 56.4% | 67.5% | 57/100 | 11/17 | 0 |
+| dictionary | 60 | 41 | 11 | 84.5% | 59.4% | 69.8% | 59/100 | 11/17 | 0 |
 | v1 | 94 | 7 | 9 | 91.3% | 93.1% | 92.2% | 91/100 | 16/17 | 0 |
 | v2 | 100 | 1 | 1 | 99.0% | 99.0% | 99.0% | 98/100 | 17/17 | 0 |
 
@@ -32,7 +32,7 @@
 - **F1**: one number combining precision and recall.
 - **Notes fully right**: notes with no missed and no wrong symptom.
 
-- `dictionary`: 2026-12-15 23:29 UTC, model —
+- `dictionary`: 2026-12-17, model —
 - `v1`: 2026-12-15 19:59 UTC, model gemini-3.5-flash-lite
 - `v2`: 2026-12-15 20:12 UTC, model gemini-3.5-flash-lite
 
