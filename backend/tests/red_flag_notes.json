@@ -1,0 +1,396 @@
+{
+ "about": "Diary notes and the emergency groups they must raise. Run against backend/app/red_flags.py (tests/test_red_flags.py) and the app's lib/logic/red_flag_matcher.dart (test/red_flag_matcher_test.dart). Typing mistakes are intended.",
+ "notes": [
+  {
+   "note": "I have chest pain and difficulty breathing",
+   "flags": [
+    "Chest pain",
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I CAN'T BREATHE",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "Pressure in my chest since noon",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "Swelling of the throat after the pill",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "I think it is an allergic reaction",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "My chest hurts",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "My chest really aches today",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "Pain in the left side of my chest",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "My chest and left arm hurt",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "It feels like someone is squeezing my chest",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "Pain in my arm and chest",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "My chest is killing me",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "Sharp stab in my chest",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "My face is red and swollen",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "Chest feels heavy when I climb the stairs",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "There is a burning feeling in my chest",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "It feels like a heart attack",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "I can't catch my breath",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I can not breathe well",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I could not breathe last night",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I'm not able to breathe deeply",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "Struggling to breathe after the injection",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "Breathing is hard today",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "Out of breath just from talking",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I was gasping for air",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I can't get enough air",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "My face is swollen this morning",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "My lips and tongue are swollen",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "My tongue swelled up",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "My throat feels like it is closing",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "Throat tightness after the new tablet",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "chset pain since morning",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "I have chest pian",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "My ches hurts a lot",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "chest presure and tightnes",
+   "flags": [
+    "Chest pain"
+   ]
+  },
+  {
+   "note": "dificulty breathing",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "difficulty breating",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I cant breath",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I cant breeth",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "shortnes of breth",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "short of breathe",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "troble breathing at night",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "I can’t breathe",
+   "flags": [
+    "Difficulty breathing"
+   ]
+  },
+  {
+   "note": "alergic reaction",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "allergic reacton to the pill",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "anaphylatic shock",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "anafilaxis",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "swolen face",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "my tounge is swollen",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "swollen lipps",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "swollen throath",
+   "flags": [
+    "Severe allergic reaction"
+   ]
+  },
+  {
+   "note": "Mild headache after lunch",
+   "flags": []
+  },
+  {
+   "note": "I can breathe fine today",
+   "flags": []
+  },
+  {
+   "note": "My chest doesn't hurt",
+   "flags": []
+  },
+  {
+   "note": "Blood pressure was high, chest is fine",
+   "flags": []
+  },
+  {
+   "note": "Checked my chest and blood pressure",
+   "flags": []
+  },
+  {
+   "note": "Chest cold, and my head hurts",
+   "flags": []
+  },
+  {
+   "note": "Head hurts and heart is racing",
+   "flags": []
+  },
+  {
+   "note": "Heat hurts my eyes",
+   "flags": []
+  },
+  {
+   "note": "Swollen ankles and dry mouth",
+   "flags": []
+  },
+  {
+   "note": "Dry throat and swollen ankles",
+   "flags": []
+  },
+  {
+   "note": "Itchy red hives on my chest",
+   "flags": []
+  },
+  {
+   "note": "Runny nose, chest congestion and sneezing",
+   "flags": []
+  },
+  {
+   "note": "Trouble sleeping",
+   "flags": []
+  },
+  {
+   "note": "Bad breath. Hard day at work",
+   "flags": []
+  },
+  {
+   "note": "I took my heart attack prevention pill",
+   "flags": []
+  },
+  {
+   "note": "My allergy pills make me sleepy",
+   "flags": []
+  },
+  {
+   "note": "Ate bread and cheese",
+   "flags": []
+  },
+  {
+   "note": "Short walk before breakfast",
+   "flags": []
+  },
+  {
+   "note": "The doctor checked my throat",
+   "flags": []
+  },
+  {
+   "note": "Hard to sleep but breathing is normal",
+   "flags": []
+  },
+  {
+   "note": "My head hurts and chest is fine",
+   "flags": []
+  }
+ ]
+}

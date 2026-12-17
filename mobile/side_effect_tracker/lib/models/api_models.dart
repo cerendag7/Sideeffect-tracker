@@ -1,16 +1,16 @@
 import 'package:side_effect_tracker/logic/frequency_mapper.dart';
 import 'package:side_effect_tracker/models/side_effect.dart';
 
-/// GET /drugs/{name}/side-effects cevabından ihtiyacımız olan kısım.
+/// The part of the GET /drugs/{name}/side-effects answer that we need.
 class DrugLookup {
   const DrugLookup({required this.drug, required this.sideEffectCount});
 
-  /// Backend'in bulduğu ilaç adı ("Aspirn" yazılsa bile "aspirin").
+  /// The medicine name the backend found ("aspirin", even if "Aspirn" was typed).
   final String drug;
   final int sideEffectCount;
 }
 
-/// Sunucuya ulaşılamadı veya beklenmeyen cevap geldi.
+/// The server could not be reached or gave an unexpected answer.
 class ApiException implements Exception {
   const ApiException(this.message);
 
@@ -20,7 +20,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// İlaç veritabanında yok (404). Backend yakın adları öneri olarak gönderir.
+/// The medicine is not in the database (404). The backend suggests similar names.
 class DrugNotFoundException implements Exception {
   const DrugNotFoundException(this.message, {this.suggestions = const []});
 
@@ -28,7 +28,7 @@ class DrugNotFoundException implements Exception {
   final List<String> suggestions;
 }
 
-/// Bir belirtinin, bir ilaçla eşleşmesi.
+/// A match between a symptom and a medicine.
 class DrugMatch {
   const DrugMatch({
     required this.drug,
@@ -55,13 +55,13 @@ class DrugMatch {
   final double? frequencyLower;
   final double? frequencyUpper;
 
-  /// Etiketin en ciddi uyarı bölümünde (boxed warning) geçiyor.
+  /// Named in the most serious warning section of the label (boxed warning).
   final bool boxedWarning;
 
-  /// openFDA rapor sayısı; openFDA'ya ulaşılamadıysa null.
+  /// Number of openFDA reports; null if openFDA could not be reached.
   final int? fdaReports;
 
-  /// Ekranda gösterilen etiket (Common / Rare / Unknown).
+  /// The label shown on screen (Common / Rare / Unknown).
   Frequency get frequency => frequencyFromBackend(
         text: frequencyText,
         lower: frequencyLower,
@@ -69,7 +69,7 @@ class DrugMatch {
       );
 }
 
-/// Notta bulunan bir belirtinin kontrol sonucu.
+/// Check result of one symptom found in the note.
 class SymptomResult {
   const SymptomResult({
     required this.symptom,
@@ -93,18 +93,19 @@ class SymptomResult {
   final String symptom;
   final bool knownTerm;
 
-  /// Kullanıcının ilaçlarından en az biri bu belirtiyi etikette listeliyor.
+  /// At least one of the user's medicines lists this symptom on its label.
   final bool isKnownSideEffect;
   final List<DrugMatch> matches;
 }
 
-/// Notun nasıl işlendiği (POST /report cevabındaki `note` alanı).
+/// How the note was processed (the `note` field of the POST /report answer).
 class NoteInfo {
   const NoteInfo({
     required this.text,
     required this.method,
     required this.symptoms,
     required this.unmatched,
+    this.evidence = const {},
     this.warning,
   });
 
@@ -114,24 +115,34 @@ class NoteInfo {
       method: json['method'] as String? ?? 'dictionary',
       symptoms: List<String>.from((json['symptoms'] as List<dynamic>?) ?? const []),
       unmatched: List<String>.from((json['unmatched'] as List<dynamic>?) ?? const []),
+      evidence: {
+        for (final e
+            in ((json['evidence'] as Map<String, dynamic>?) ?? const {})
+                .entries)
+          e.key: List<String>.from(e.value as List<dynamic>),
+      },
       warning: json['warning'] as String?,
     );
   }
 
   final String text;
 
-  /// "gemini" veya "dictionary" (Gemini kullanılamadıysa basit kelime eşleme).
+  /// "gemini" or "dictionary" (simple keyword matching when Gemini was not used).
   final String method;
   final List<String> symptoms;
 
-  /// Bulunan ama veritabanında olmayan, bu yüzden kontrol edilmeyen belirtiler.
+  /// Found, but not in the database and therefore not checked.
   final List<String> unmatched;
 
-  /// Yedek yöntemin neden kullanıldığı; normalde null.
+  /// Symptom -> the words in the note that show it (for "Why this alert?").
+  /// Empty if an older backend does not send it or the words are not literally in the note.
+  final Map<String, List<String>> evidence;
+
+  /// Why the fallback method was used; normally null.
   final String? warning;
 }
 
-/// POST /report cevabı: not bilgisi + her belirti için sonuç.
+/// The POST /report answer: note details and a result for each symptom.
 class ReportResponse {
   const ReportResponse({
     required this.note,
@@ -155,7 +166,7 @@ class ReportResponse {
 
   final NoteInfo note;
 
-  /// Veritabanında bulunamayan ilaçlar (kullanıcının yazdığı biçimde).
+  /// Medicines not found in the database (as the user typed them).
   final List<String> unknownMedicines;
   final List<SymptomResult> results;
 }

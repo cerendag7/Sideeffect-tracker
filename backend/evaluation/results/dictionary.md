@@ -1,12 +1,12 @@
 # Symptom extraction accuracy — `dictionary`
 
-Run: 2026-12-15 23:29 UTC · model: — · notes: 100
+Run: 2026-12-17 · model: — · notes: 100
 
 | Method | Correct | Missed | Wrong | Precision | Recall | F1 | Notes fully right | No-symptom notes left empty | Gemini errors |
 |---|---|---|---|---|---|---|---|---|---|
 | Test set: notes 51-100, not used while developing | 27 | 21 | 7 | 79.4% | 56.2% | 65.9% | 27/50 | 4/9 | 0 |
-| Development set: notes 1-50 | 30 | 23 | 4 | 88.2% | 56.6% | 69.0% | 30/50 | 7/8 | 0 |
-| All notes | 57 | 44 | 11 | 83.8% | 56.4% | 67.5% | 57/100 | 11/17 | 0 |
+| Development set: notes 1-50 | 33 | 20 | 4 | 89.2% | 62.3% | 73.3% | 32/50 | 7/8 | 0 |
+| All notes | 60 | 41 | 11 | 84.5% | 59.4% | 69.8% | 59/100 | 11/17 | 0 |
 
 - **Correct**: expected symptoms that were found. **Missed**: expected but not found. **Wrong**: found but not expected.
 - **Precision** = correct / (correct + wrong): of the symptoms we report, how many are right.
@@ -34,9 +34,6 @@ Run: 2026-12-15 23:29 UTC · model: — · notes: 100
 | 39 | Everything tastes like metal since I started the antibiotic. | Dysgeusia | — | missed: Dysgeusia | not in keyword list |
 | 40 | Felt shaky, sweaty and dizzy before lunch. | Tremor, Hyperhidrosis, Dizziness | Dizziness | missed: Tremor | not in keyword list |
 | 40 | Felt shaky, sweaty and dizzy before lunch. | Tremor, Hyperhidrosis, Dizziness | Dizziness | missed: Hyperhidrosis | not in keyword list |
-| 41 | My face is swollen this morning. | Swelling face | — | missed: Swelling face | not in keyword list |
-| 42 | Pain in my chest and struggling to breathe after the injection. | Chest pain, Dyspnoea | — | missed: Chest pain | not in keyword list |
-| 42 | Pain in my chest and struggling to breathe after the injection. | Chest pain, Dyspnoea | — | missed: Dyspnoea | not in keyword list |
 | 43 | Sudden waves of heat in my face and neck a few times today. | Hot flush | — | missed: Hot flush | not in keyword list |
 | 44 | Stuffy nose all day, can't breathe through it. | Nasal congestion | Dyspnoea | missed: Nasal congestion | not in keyword list |
 | 44 | Stuffy nose all day, can't breathe through it. | Nasal congestion | Dyspnoea | wrong: Dyspnoea | keyword matched wrongly |
@@ -78,5 +75,5 @@ Run: 2026-12-15 23:29 UTC · model: — · notes: 100
 
 | Type | Count |
 |---|---|
-| not in keyword list | 44 |
+| not in keyword list | 41 |
 | keyword matched wrongly | 11 |
