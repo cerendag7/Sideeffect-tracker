@@ -3,10 +3,11 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/widgets/medicine_photo_button.dart';
 
-/// İlaç adı girme, listeye ekleme ve listeden silme ekranı.
-/// Kurallar MedicineStore'da, cihazda saklama MedicineStorage'da,
-/// ilaç adı doğrulama backend'de (ApiClient.lookupDrug).
+/// Screen to enter, add and delete medicines.
+/// The rules are in MedicineStore, device storage is in MedicineStorage,
+/// and the name is checked by the backend (ApiClient.lookupDrug).
 class MedicineListScreen extends StatefulWidget {
   const MedicineListScreen({super.key, required this.api});
 
@@ -22,16 +23,16 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   final TextEditingController _controller = TextEditingController();
   String? _errorText;
 
-  /// Backend ilacı bulamadığında önerdiği adlar.
+  /// Names the backend suggests when it cannot find the medicine.
   List<String> _suggestions = [];
 
-  /// Backend'e sorulurken true: düğme kapanır, aynı ilaç iki kez eklenmez.
+  /// true while asking the backend: the button is off, so nothing is added twice.
   bool _checking = false;
 
   @override
   void initState() {
     super.initState();
-    _loadMedicines(); // Ekran ilk açıldığında kayıtlı ilaçları cihazdan oku.
+    _loadMedicines(); // Read the saved medicines when the screen opens.
   }
 
   @override
@@ -42,9 +43,9 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
 
   Future<void> _loadMedicines() async {
     final saved = await _storage.loadMedicines();
-    if (!mounted) return; // Okuma bitmeden ekran kapandıysa setState yapma.
+    if (!mounted) return; // Screen closed before reading finished: do not call setState.
     setState(() {
-      // add() kullanıyoruz: aynı kurallar (boş ad, tekrar) yüklerken de geçerli.
+      // Uses add(), so the same rules (empty name, duplicate) apply when loading.
       for (final name in saved) {
         _store.add(name);
       }
@@ -54,7 +55,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   Future<void> _addMedicine() async {
     final typed = _controller.text.trim();
 
-    // Önce yerel kurallar (anında, internet gerekmez): boş ad ve tekrar.
+    // Local rules first (instant, no internet): empty name and duplicate.
     if (typed.isEmpty) {
       setState(() {
         _errorText = 'Please enter a medicine name.';
@@ -70,7 +71,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       return;
     }
 
-    // Sonra backend: ilaç gerçekten var mı? Yazım hatası düzeltilir.
+    // Then the backend: does the medicine exist? Typing mistakes are corrected.
     setState(() {
       _checking = true;
       _errorText = null;
@@ -81,8 +82,8 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     String notice;
     try {
       final lookup = await widget.api.lookupDrug(typed);
-      // Kullanıcı doğru yazdıysa kendi yazımını koru ("Aspirin");
-      // yazım hatası varsa backend'in adını kullan ("Aspirn" -> "aspirin").
+      // Keep the user's own spelling if it is right ("Aspirin");
+      // use the backend's name if it was misspelled ("Aspirn" -> "aspirin").
       final sameName =
           MedicineStore.normalize(lookup.drug) == MedicineStore.normalize(typed);
       name = sameName ? typed : lookup.drug;
@@ -96,7 +97,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       });
       return;
     } on ApiException {
-      // Sunucu kapalı: uygulama yine de çalışsın, ilaç doğrulanmadan eklenir.
+      // Server is off: the app still works, the medicine is added without checking.
       notice = 'Server not reachable: added without checking.';
     }
 
@@ -115,21 +116,36 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       }
     });
     if (result == AddMedicineResult.added) {
-      _storage.saveMedicines(_store.medicines); // Cihaza kaydet.
+      _storage.saveMedicines(_store.medicines); // Save on the device.
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(notice)));
     }
   }
 
-  /// Önerilen ada dokununca kutuya yaz ve ekle.
+  /// Tapping a suggestion fills the box and adds it.
   void _useSuggestion(String name) {
     _controller.text = name;
     _addMedicine();
   }
 
+  /// Medicines read from a photo and confirmed by the user (names come from the database).
+  void _addFromPhoto(List<String> names) {
+    final added = [
+      for (final name in names)
+        if (_store.add(name) == AddMedicineResult.added) name,
+    ];
+    setState(() {});
+    _storage.saveMedicines(_store.medicines);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(added.isEmpty
+          ? 'Already in the list.'
+          : 'Added: ${added.join(', ')}.'),
+    ));
+  }
+
   void _removeMedicine(String name) {
     setState(() => _store.remove(name));
-    _storage.saveMedicines(_store.medicines); // Cihazdaki kaydı da güncelle.
+    _storage.saveMedicines(_store.medicines); // Update the saved list too.
   }
 
   @override
@@ -151,7 +167,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                     controller: _controller,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _addMedicine(),
-                    // Kullanıcı yazmaya başlayınca eski hata mesajını kaldır.
+                    // Remove the old error as soon as the user types.
                     onChanged: (_) {
                       if (_errorText != null || _suggestions.isNotEmpty) {
                         setState(() {
@@ -184,6 +200,14 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
+              child:
+                  MedicinePhotoButton(api: widget.api, onAdd: _addFromPhoto),
             ),
           ),
           if (_suggestions.isNotEmpty)

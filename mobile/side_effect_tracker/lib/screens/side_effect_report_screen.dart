@@ -3,15 +3,16 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/sample_report_data.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
 import 'package:side_effect_tracker/models/side_effect.dart';
+import 'package:side_effect_tracker/screens/help_screen.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/live_report_view.dart';
 
-/// Raporun iki görünümü: Live = backend'den gerçek rapor, Sample = elle yazılmış örnek veri.
+/// Two views of the report: Live = real report from the backend, Sample = example data.
 enum _ReportMode { live, sample }
 
-/// Yan etki raporu: gerçek rapor (backend) ve örnek veriyle demo (red-flag senaryoları).
-/// Uyarı kuralları tablosu her iki görünümün altında.
+/// Side-effect report: the real report (backend) and a demo with sample data (red flags).
+/// The alert rules table is below both views.
 class SideEffectReportScreen extends StatefulWidget {
   const SideEffectReportScreen({super.key, required this.api});
 
@@ -22,7 +23,7 @@ class SideEffectReportScreen extends StatefulWidget {
 }
 
 class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
-  /// Seçili red-flag senaryosu; null = "None".
+  /// Chosen red-flag scenario; null = "None".
   RedFlagScenario? _selectedScenario;
   _ReportMode _mode = _ReportMode.live;
 
@@ -32,7 +33,10 @@ class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
     final scenario = _selectedScenario;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Side-Effect Report')),
+      appBar: AppBar(
+        title: const Text('Side-Effect Report'),
+        actions: const [HelpButton()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -61,7 +65,7 @@ class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
             const _SampleDataBanner(),
             const SizedBox(height: 16),
 
-            // 1) Red-flag senaryoları
+            // 1) Red-flag scenarios
             Text('Red-flag scenarios (demo)', style: textTheme.titleMedium),
             const SizedBox(height: 8),
             Wrap(
@@ -93,14 +97,14 @@ class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
             ],
             const SizedBox(height: 24),
 
-            // 2) İlaçlara göre örnek yan etkiler
+            // 2) Sample side effects by medicine
             Text('Side effects by medicine', style: textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final item in sampleReport) _MedicineCard(item: item),
           ],
           const SizedBox(height: 16),
 
-          // 3) Uyarı kuralları tablosu
+          // 3) Alert rules table
           const _AlertRulesSection(),
         ],
       ),
@@ -108,7 +112,7 @@ class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
   }
 }
 
-/// Raporun örnek veri olduğunu açıkça belirten bilgi kutusu.
+/// Box that clearly says the report uses sample data.
 class _SampleDataBanner extends StatelessWidget {
   const _SampleDataBanner();
 
@@ -137,7 +141,7 @@ class _SampleDataBanner extends StatelessWidget {
   }
 }
 
-/// Bir ilacın örnek yan etkilerini sıklık rozeti ve kısa uyarıyla listeler.
+/// Lists the sample side effects of a medicine with a frequency badge and a short alert.
 class _MedicineCard extends StatelessWidget {
   const _MedicineCard({required this.item});
 
@@ -175,7 +179,7 @@ class _MedicineCard extends StatelessWidget {
   }
 }
 
-/// Uyarı kuralları tablosu: sıklık ve uyarının ne zaman gösterileceği ayrı sütunlarda.
+/// Alert rules table: frequency and when the alert is shown are separate columns.
 class _AlertRulesSection extends StatelessWidget {
   const _AlertRulesSection();
 
