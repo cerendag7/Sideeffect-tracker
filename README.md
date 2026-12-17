@@ -21,7 +21,7 @@ Mobile app (Flutter)                       Backend (Python, FastAPI)
 
 | Folder | Part | Owner | Branch |
 |---|---|---|---|
-| [`backend/`](backend/) | Database (SIDER + OnSIDES → SQLite), openFDA, REST API | Student 1 | `backend/student1` |
+| [`backend/`](backend/) | Database (SIDER + OnSIDES + TİTCK → SQLite), openFDA, REST API: side effects, safety warnings, barcode/DataMatrix, stock, PDF report, emergency card | Student 1 | `backend/student1` |
 | [`backend/app/symptoms.py`](backend/app/symptoms.py) and its scripts/tests | Symptom extraction from diary notes (Gemini) | Student 2 | `student2-symptoms` |
 | [`mobile/`](mobile/) | Flutter app: medicine list, diary, report, alert rules | Student 3 | `mobile/student3`, `mobile/week5-6` |
 
@@ -39,5 +39,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **SIDER 4.1** — side effects and their frequencies from drug labels (Kuhn et al., *Nucleic Acids Research* 2016). CC BY-NC-SA 4.0.
 - **OnSIDES v3.1.1** — side effects read from 41,000 US, EU, UK and Japanese drug labels by a language model, including boxed warnings (Tanaka et al., *Med* 2025). Newer drugs than SIDER. CC BY 4.0.
+- **TİTCK Ruhsatlı Beşeri Tıbbi Ürünler Listesi** — every medicine licensed in Türkiye with barcode, brand and ingredient; English ingredient names via the ATC codes (NLM RxClass).
+- **openFDA drug labels** — contraindications, warnings and interactions of US package inserts, for the safety warnings.
 - **openFDA** — adverse-event reports sent to the US FDA.
 - **PubChem** — drug names.

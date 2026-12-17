@@ -96,7 +96,8 @@ def find_drug(drug_name, db_path=None):
     are accepted, and small spelling mistakes are fixed with fuzzy matching
     (rapidfuzz):
         "Aspirin " -> "aspirin",  "ibuprofin" -> "ibuprofen",
-        "Paracetamol" -> "acetaminophen",  "salbutamo" -> "albuterol"
+        "Paracetamol" -> "acetaminophen",  "salbutamo" -> "albuterol",
+        "Parol" (Turkish brand) -> "acetaminophen",  "varfarin" -> "warfarin"
 
     Returns (name, suggestions):
         name        the matched drug name, or None if nothing is close enough
@@ -108,6 +109,12 @@ def find_drug(drug_name, db_path=None):
 
     if query in names:
         return query, []
+
+    # Turkish brand or ingredient name: "Parol" -> acetaminophen, "varfarin" -> warfarin
+    from app.turkish import english_name  # imported here: app.turkish imports this module
+    turkish = english_name(query) if db_path is None else None
+    if turkish in names:
+        return turkish, []
 
     aliases = get_aliases(db_path)
     choices = list(names) + list(aliases)  # a typo in another name is fixed too

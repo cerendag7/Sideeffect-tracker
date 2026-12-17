@@ -24,6 +24,7 @@ Get the files and build the database:
 ```
 python backend/scripts/download_sider.py
 python backend/scripts/download_onsides.py
+python backend/scripts/download_titck.py     # optional: Turkish medicines
 python backend/scripts/build_db.py
 ```
 
@@ -42,6 +43,8 @@ python -m app.sider warfarin
 | `drugs` | 2,867 ids, 2,080 names | `id` (SIDER: STITCH flat id; OnSIDES: `RXN` + RxNorm id), `name`, `source` |
 | `side_effects` | 5,113 | `id` (SIDER: UMLS id; OnSIDES-only: `MDR` + MedDRA id), `name` (MedDRA preferred term) |
 | `drug_side_effects` | 201,990 | `drug_id`, `side_effect_id`, `freq_text`, `freq_lower`, `freq_upper`, `boxed_warning` |
+| `tr_products` | 23,208 | `barcode`, `name` (as in the TİTCK list), `brand`, `ingredients` (Turkish), `atc` |
+| `tr_product_drugs` | 31,082 | `barcode`, `turkish` (one ingredient), `drug` (English name or NULL), `method` |
 
 - 136,264 pairs come from SIDER (56,010 with a frequency), 65,726 from OnSIDES (364 in a boxed warning).
 - 771 drug names are in both sources, 763 only in OnSIDES, the rest only in SIDER.
@@ -61,6 +64,77 @@ strept-omycin). `app/drug_aliases.py` lists them, plus about 45 European names
 users may type (paracetamol → acetaminophen). The database keeps both names;
 `app/sider.py` treats them as one drug, listed under the US name. 2,073 drugs
 remain after this.
+
+## Turkish medicines (TİTCK)
+
+Users in Türkiye know their medicines by brand ("Parol", "Majezik", "Coraspin") and the
+boxes carry a barcode and a square code (GS1 DataMatrix). For this we use the
+**Ruhsatlı Beşeri Tıbbi Ürünler Listesi** of the Turkish Medicines and Medical Devices
+Agency (TİTCK), published every month at <https://www.titck.gov.tr/dinamikmodul/85>
+(we use the list of 11 December 2026). Each row is one licensed product:
+barcode, product name, active ingredient in Turkish, ATC code, licence holder.
+
+| | |
+|---|---|
+| Products | 23,303 rows, 23,208 barcodes, 8,529 brands |
+| Ingredients | 31,082 product–ingredient links (combinations have several) |
+| With an English name | 21,587 links; 19,729 products have at least one, 18,368 all of them |
+| In our side-effect tables | 17,764 products have at least one ingredient that `/drugs/{name}/side-effects` knows |
+
+**English names.** The list writes ingredients the Turkish way ("varfarin sodyum",
+"ketiapin fumarat", "asetilsalisilik asit"). Plain fuzzy matching is not safe here:
+"metamizol" (Novalgin) looks more like *metaraminol* and "pirasetam" more like
+*acetaminophen* than like the right drugs. So `scripts/titck.py` uses the **ATC code** first:
+`download_titck.py` asks the US National Library of Medicine's RxClass service which
+ingredients belong to each ATC class (629 classes, 3,295 codes), e.g. N02BE01 → acetaminophen.
+
+| Method (`tr_product_drugs.method`) | Links | How |
+|---|---|---|
+| `atc` | 17,249 | the product's own ATC code names the ingredient |
+| `atc-class` | 1,235 | most similar ingredient of the same ATC class (≥ 85% similar) |
+| `name` | 3,103 | a short list of Turkish names (parasetamol, asetilsalisilik asit, …) or a known name ≥ 92% similar |
+| `none` | 9,495 | not found: kept in Turkish only (vitamins, minerals, infusion solutions, vaccines, herbal products, …) |
+
+Before comparing, Turkish spelling is turned into English spelling in a few ways
+("ks" → "x", "k" → "c", "f" → "ph", "s" → "c" before e/i) and salt words are removed
+("sodyum", "hidroklorür", "trihidrat"). Spot checks of common brands: Parol, Minoset →
+acetaminophen; Majezik → flurbiprofen; Coraspin, Ecopirin → aspirin; Novalgin → metamizole;
+Arveles → dexketoprofen; Augmentin → amoxicillin + clavulanate; Lustral → sertraline;
+Nexium → esomeprazole; Ventolin → albuterol.
+
+**Brands** are the words of the product name before the strength or the form
+("PAROL 500 MG TABLET" → "parol"). Product names are often in plain capitals, so "I"
+could be "ı" or "i"; brands are compared without Turkish letters ("majezik").
+
+**Drug classes.** `app/safety.py` needs to know that ibuprofen is an NSAID. It takes the
+ATC codes of one-ingredient products (ibuprofen: M01AE01) and looks at their start
+(M01A = NSAIDs). Combination products are not used for this, because their code can
+belong to the other ingredient.
+
+Licence: the TİTCK list is public information of a government agency; RxClass/RxNorm
+are free public services of the US National Library of Medicine.
+
+## Drug labels (openFDA)
+
+The interaction, allergy and disease warnings (`POST /safety`) read the US package insert
+of each drug from the openFDA drug label API (`api.fda.gov/drug/label.json`, public domain).
+We keep four sections: boxed warning, contraindications, warnings (`warnings_and_cautions`,
+or `warnings` and `precautions` on older labels) and drug interactions, and look for:
+
+- the other medicine's names and drug-class words ("NSAIDs", "antiplatelet", "SSRI", …),
+- the allergy group's words ("penicillin", "beta-lactam") next to "hypersensitivity" or "allergy",
+- the disease's words ("renal impairment", "asthma", "pregnancy", …).
+
+Each warning carries the label sentence it was found in. Labels are cached in
+`data/openfda_cache.db` (table `labels`).
+
+Limits:
+- A label that does not mention a medicine is **not** proof that the pair is safe, and a
+  mention can also say that there is *no* important interaction; the sentence lets the
+  user and the doctor judge.
+- These are US labels; Turkish package inserts (KÜB/KT) are PDFs and not machine-readable in bulk.
+- We first planned to use DDInter 2.0 (an interaction database with severity levels), but its
+  website could not be reached from our network in December 2026.
 
 ## OnSIDES
 

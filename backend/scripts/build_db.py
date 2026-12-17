@@ -36,14 +36,23 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # for app.drug_aliases
+
 try:  # imported by the tests as scripts.build_db
     from scripts.meddra_synonyms import missing_targets, to_preferred_term
+    from scripts import titck
 except ImportError:  # run as a script: python backend/scripts/build_db.py
     from meddra_synonyms import missing_targets, to_preferred_term
+    import titck
+from app.drug_aliases import ALIASES  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DB_PATH = DATA_DIR / "sider.db"
 ONSIDES_ZIP = DATA_DIR / "onsides-v3.1.1.zip"
+TITCK_XLSX = DATA_DIR / "titck" / "ruhsatli_urunler.xlsx"
+TITCK_ATC = DATA_DIR / "titck" / "atc_rxnorm.json"
 
 SCHEMA = """
 CREATE TABLE drugs (
@@ -65,6 +74,22 @@ CREATE TABLE drug_side_effects (
     PRIMARY KEY (drug_id, side_effect_id)
 );
 CREATE INDEX idx_drugs_name ON drugs(name);
+-- Turkish medicines (TİTCK list, optional): barcode -> product -> English drug names
+CREATE TABLE tr_products (
+    barcode     TEXT PRIMARY KEY, -- 13 digits, as printed under the box's barcode
+    name        TEXT NOT NULL,    -- PAROL 500 MG TABLET, 20 TABLET
+    brand       TEXT NOT NULL,    -- parol (lower case, Turkish letters kept)
+    ingredients TEXT NOT NULL,    -- Turkish, as in the list: parasetamol
+    atc         TEXT NOT NULL     -- ATC code, e.g. N02BE01 ('' if missing)
+);
+CREATE TABLE tr_product_drugs (
+    barcode TEXT NOT NULL REFERENCES tr_products(barcode),
+    turkish TEXT NOT NULL,        -- one ingredient, Turkish: parasetamol
+    drug    TEXT,                 -- English name, e.g. acetaminophen (NULL: not found)
+    method  TEXT NOT NULL         -- how it was found: atc, atc-class, name, none (scripts/titck.py)
+);
+CREATE INDEX idx_tr_brand ON tr_products(brand);
+CREATE INDEX idx_tr_drug ON tr_product_drugs(drug);
 """
 
 # ---------- SIDER ----------
@@ -196,6 +221,53 @@ def load_onsides(pt_ids):
     return drugs, side_effects, pairs
 
 
+# ---------- TİTCK (Turkish medicines) ----------
+
+ENGLISH_SALTS = {"sodium", "potassium", "calcium", "magnesium", "hydrochloride", "hydrobromide",
+                 "maleate", "fumarate", "mesylate", "besylate", "citrate", "sulfate", "phosphate",
+                 "acetate", "tartrate", "succinate", "monohydrate", "dihydrate", "anhydrous"}
+
+
+def backend_name_finder(db_names):
+    """Function: English name -> our database name if we have it, else the name itself.
+
+    "metamizole sodium" -> "metamizole", "salbutamol" -> "albuterol".
+    """
+    def to_backend(name):
+        name = ALIASES.get(name.lower(), name.lower())
+        if name in db_names:
+            return name
+        words = [w for w in name.split() if w not in ENGLISH_SALTS]
+        short = ALIASES.get(" ".join(words), " ".join(words))
+        return short if short in db_names or short != name else name
+    return to_backend
+
+
+def load_titck(con, db_names):
+    """Fill tr_products and tr_product_drugs. Returns (products, ingredients, found)."""
+    to_backend = backend_name_finder(db_names)
+    mapper = titck.IngredientMapper(
+        titck.atc_members_from_json(TITCK_ATC), set(db_names) | set(ALIASES), to_backend)
+    products = titck.read_products(TITCK_XLSX)
+    seen, cache, rows, found = set(), {}, [], 0
+    for p in products:
+        if p["barcode"] in seen:
+            continue
+        seen.add(p["barcode"])
+        con.execute("INSERT INTO tr_products VALUES (?, ?, ?, ?, ?)",
+                    (p["barcode"], p["name"], titck.brand_of(p["name"]), p["ingredients"], p["atc"]))
+        parts = titck.split_ingredients(p["ingredients"])
+        for part in parts:
+            key = (part, p["atc"], len(parts) == 1)
+            if key not in cache:
+                cache[key] = mapper.map(*key)
+            drug, method = cache[key]
+            rows.append((p["barcode"], part, drug, method))
+            found += drug is not None
+    con.executemany("INSERT INTO tr_product_drugs VALUES (?, ?, ?, ?)", rows)
+    return len(seen), len(rows), found
+
+
 def main():
     print("reading SIDER ...")
     sider_drugs = load_drugs()
@@ -224,6 +296,14 @@ def main():
     )
     con.commit()
     names = {row[0] for row in con.execute("SELECT DISTINCT name FROM drugs")}
+
+    if TITCK_XLSX.exists() and TITCK_ATC.exists():
+        print("reading the TİTCK list ...")
+        tr = load_titck(con, names)
+        con.commit()
+    else:
+        tr = None
+        print("TİTCK list not found: run scripts/download_titck.py for barcodes and Turkish brand names")
     con.close()
 
     print(f"saved {DB_PATH.name}:")
@@ -232,6 +312,8 @@ def main():
     print(f"  OnSIDES: {len(onsides_drugs)} drugs, {len(onsides_pairs)} pairs "
           f"({sum(onsides_pairs.values())} in a boxed warning)")
     print(f"  together: {len(names)} drug names, {len(side_effects)} side effects")
+    if tr:
+        print(f"  TİTCK:   {tr[0]} products, {tr[2]} of {tr[1]} ingredients have an English name")
 
 
 if __name__ == "__main__":
