@@ -8,33 +8,45 @@
 
 If Gemini cannot be used (no API key, network or quota problem, or an answer
 that is not valid JSON), the report still works: we fall back to Student 2's
-simple keyword method, extract_with_dictionary(), and say so in `note.warning`.
+simple keyword method, dictionary_evidence(), and say so in `note.warning`.
+The same method is used when the user did not allow AI (use_ai=False): the note is then never sent
+to Gemini.
 """
 
 from app.check import check
 from app.sider import get_side_effect_names
-from app.symptoms import extract_symptoms, extract_with_dictionary
+from app.symptoms import dictionary_evidence, extract_symptoms
 
 
 class EmptyNote(ValueError):
     """The diary note has no text."""
 
 
-def make_report(medicines, note):
+def make_report(medicines, note, use_ai=True):
+    if not note.strip():
+        raise EmptyNote("Diary note is empty.")
+
     terms = list(get_side_effect_names())
-    extraction = extract_symptoms(note, sider_terms=terms)
+    extraction = extract_symptoms(note, sider_terms=terms) if use_ai else None
 
-    if extraction["error"] == "empty_note":
+    if extraction is None:
+        method = "dictionary"
+        evidence = dictionary_evidence(note, terms)
+        symptoms = list(evidence)
+        unmatched = []
+        warning = None  # the user's own choice, not a problem
+    elif extraction["error"] == "empty_note":
         raise EmptyNote(extraction["message"])
-
-    if extraction["error"] is None:
+    elif extraction["error"] is None:
         method = "gemini"
         symptoms = extraction["symptoms"]
+        evidence = extraction.get("evidence", {})
         unmatched = extraction["unmatched"]
         warning = extraction["message"]
     else:  # "api_error" or "bad_response"
         method = "dictionary"
-        symptoms = extract_with_dictionary(note, terms)
+        evidence = dictionary_evidence(note, terms)
+        symptoms = list(evidence)
         unmatched = []
         warning = (
             f"Gemini could not be used ({extraction['error']}: {extraction['message']}). "
@@ -47,6 +59,7 @@ def make_report(medicines, note):
             "text": note,
             "method": method,          # "gemini" or "dictionary"
             "symptoms": symptoms,      # side-effect names found in the note
+            "evidence": evidence,      # {"Dizziness": ["head is spinning"]}: the words behind each one
             "unmatched": unmatched,    # symptoms Gemini found that are not in our list
             "warning": warning,        # null when everything went normally
         },

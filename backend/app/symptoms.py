@@ -18,6 +18,8 @@ from typing import Any, Callable
 
 from rapidfuzz import fuzz, process
 
+from app.red_flags import find_red_flags
+
 try:  # Student 1's MedDRA name rules, the same ones build_db.py uses for OnSIDES
     from scripts.meddra_synonyms import to_preferred_term
 except ImportError:  # backend folder not on the path: skip this matching step
@@ -207,6 +209,32 @@ def _clean_text(value: str) -> str:
     return " ".join(value.strip().split())
 
 
+def _straight_quotes(value: str) -> str:
+    """Phone keyboards write "can’t"; the dictionary has "can't". Same length, so positions still fit."""
+    return value.replace("’", "'").replace("‘", "'")
+
+
+def words_in_note(note: str, phrase: str) -> str | None:
+    """`phrase` exactly as the writer typed it in `note`, or None if it is not really there.
+
+    Upper/lower case, line breaks and the kind of apostrophe do not matter.
+    """
+    words = _straight_quotes(phrase).split()
+    if not words:
+        return None
+    pattern = r"(?<!\w)" + r"\s+".join(re.escape(w) for w in words) + r"(?!\w)"
+    match = re.search(pattern, _straight_quotes(note), re.I)
+    return note[match.start():match.end()] if match else None
+
+
+def _add_evidence(evidence: dict[str, list[str]], symptom: str, words: str | None) -> None:
+    """Remember the words behind a symptom; of "hurt" and "chest hurt" only the longer one is kept."""
+    known = evidence.setdefault(symptom, [])
+    if not words or any(words.lower() in k.lower() for k in known):
+        return
+    known[:] = [k for k in known if k.lower() not in words.lower()] + [words]
+
+
 def load_sider_terms(db_path: Path = DEFAULT_DB_PATH) -> list[str]:
     if not db_path.exists():
         return []
@@ -229,6 +257,42 @@ def _is_negated(lower_text: str, phrase: str) -> bool:
     return any(re.search(pat, lower_text) for pat in patterns)
 
 
+def dictionary_evidence(
+    text: str,
+    sider_terms: list[str] | None = None,
+    *,
+    db_path: Path = DEFAULT_DB_PATH,
+    require_sider_match: bool = True,
+) -> dict[str, list[str]]:
+    """Keyword method: {symptom: the words of the note that were recognised}.
+
+    Looks for the phrases of DICTIONARY_MAP, and for emergency symptoms also with the rules of
+    app/red_flags.py, which accept typing mistakes and new wordings ("chset realy hurts").
+    """
+    if not isinstance(text, str) or not text.strip():
+        return {}
+
+    terms = sider_terms if sider_terms is not None else load_sider_terms(db_path)
+    lookup = {t.lower(): t for t in terms}
+    enforce_sider = require_sider_match and bool(lookup)
+    lower_text = _clean_text(_straight_quotes(text.lower()))
+    evidence: dict[str, list[str]] = {}
+
+    def add(target: str, words: str | None) -> None:
+        mapped = lookup.get(target.lower()) or (None if enforce_sider else target)
+        if mapped:
+            _add_evidence(evidence, mapped, words)
+
+    for phrase, target in sorted(DICTIONARY_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if re.search(rf"\b{re.escape(phrase)}\b", lower_text) and not _is_negated(lower_text, phrase):
+            add(target, words_in_note(text, phrase))
+
+    for hit in find_red_flags(text):
+        if hit.term and not hit.negated and not _is_negated(lower_text, _straight_quotes(hit.found)):
+            add(hit.term, hit.found)
+    return evidence
+
+
 def extract_with_dictionary(
     text: str,
     sider_terms: list[str] | None = None,
@@ -236,28 +300,9 @@ def extract_with_dictionary(
     db_path: Path = DEFAULT_DB_PATH,
     require_sider_match: bool = True,
 ) -> list[str]:
-    if not isinstance(text, str) or not text.strip():
-        return []
-
-    terms = sider_terms if sider_terms is not None else load_sider_terms(db_path)
-    lookup = {t.lower(): t for t in terms}
-    enforce_sider = require_sider_match and bool(lookup)
-    lower_text = _clean_text(text.lower())
-    found: list[str] = []
-
-    for phrase, target in sorted(DICTIONARY_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):
-        if re.search(rf"\b{re.escape(phrase)}\b", lower_text):
-            if _is_negated(lower_text, phrase):
-                continue
-            if target.lower() in lookup:
-                mapped = lookup[target.lower()]
-            elif not enforce_sider:
-                mapped = target
-            else:
-                continue
-            if mapped not in found:
-                found.append(mapped)
-    return found
+    """Keyword method: only the symptom names (see dictionary_evidence)."""
+    return list(dictionary_evidence(
+        text, sider_terms, db_path=db_path, require_sider_match=require_sider_match))
 
 
 def _is_retryable(exc: Exception) -> bool:
@@ -329,15 +374,40 @@ def _dictionary_lookup(text: str, sider_terms: list[str]) -> str | None:
     return {t.lower(): t for t in sider_terms}.get(target.lower())
 
 
+SYMPTOM_SCHEMA: dict[str, Any] = {
+    "type": "OBJECT",
+    "properties": {
+        "symptoms": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "phrase": {"type": "STRING"},
+                    "meddra_guess": {"type": "STRING"},
+                },
+                "required": ["phrase", "meddra_guess"],
+            },
+        }
+    },
+    "required": ["symptoms"],
+}
+
+
 def ask_gemini(
     prompt: str,
     *,
     system_instruction: str = SYSTEM_INSTRUCTION,
+    schema: dict[str, Any] = SYMPTOM_SCHEMA,
+    image: tuple[bytes, str] | None = None,
     api_key: str | None = None,
     model: str | None = None,
     max_retries: int = 2,
     base_delay: float = 1.0,
 ) -> str:
+    """Send one prompt and return Gemini's JSON text.
+
+    schema: the shape of the JSON answer. image: (bytes, "image/jpeg") to send a photo along.
+    """
     from google import genai
     from google.genai import types
 
@@ -345,23 +415,10 @@ def ask_gemini(
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set.")
 
-    schema = {
-        "type": "OBJECT",
-        "properties": {
-            "symptoms": {
-                "type": "ARRAY",
-                "items": {
-                    "type": "OBJECT",
-                    "properties": {
-                        "phrase": {"type": "STRING"},
-                        "meddra_guess": {"type": "STRING"},
-                    },
-                    "required": ["phrase", "meddra_guess"],
-                },
-            }
-        },
-        "required": ["symptoms"],
-    }
+    contents: Any = prompt
+    if image is not None:
+        data, mime_type = image
+        contents = [types.Part.from_bytes(data=data, mime_type=mime_type), prompt]
 
     client = genai.Client(api_key=key)
     attempt = 0
@@ -369,7 +426,7 @@ def ask_gemini(
         try:
             resp = client.models.generate_content(
                 model=model or DEFAULT_MODEL,
-                contents=prompt,
+                contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     temperature=0.1,
@@ -430,6 +487,9 @@ def extract_symptoms(
 
     prompt_version: "v1" or "v2" (default: GEMINI_PROMPT_VERSION or "v2").
     system_instruction: a custom prompt; if given, it is used instead of prompt_version.
+
+    The answer's "evidence" is {symptom: [words]}: the writer's words behind each symptom, for
+    "Why this alert?" in the app. Words Gemini made up or changed are left out, so a list can be empty.
     """
     version = prompt_version or DEFAULT_PROMPT_VERSION
     if system_instruction is None:
@@ -442,6 +502,7 @@ def extract_symptoms(
             "symptoms": [],
             "unmatched": [],
             "gemini_terms": [],
+            "evidence": {},
             "error": "empty_note",
             "message": "Diary note is empty.",
         }
@@ -462,6 +523,7 @@ def extract_symptoms(
             "symptoms": [],
             "unmatched": [],
             "gemini_terms": [],
+            "evidence": {},
             "error": "api_error",
             "message": str(exc),
         }
@@ -473,6 +535,7 @@ def extract_symptoms(
             "symptoms": [],
             "unmatched": [],
             "gemini_terms": [],
+            "evidence": {},
             "error": "bad_response",
             "message": str(exc),
         }
@@ -480,6 +543,7 @@ def extract_symptoms(
     gemini_terms: list[str] = []
     matched: list[str] = []
     unmatched: list[str] = []
+    evidence: dict[str, list[str]] = {}  # only words that really are in the note
 
     for item in candidates:
         guess = item["meddra_guess"]
@@ -505,6 +569,7 @@ def extract_symptoms(
         if mapped:
             if mapped not in matched:
                 matched.append(mapped)
+            _add_evidence(evidence, mapped, words_in_note(text, phrase))
         else:
             label = guess or phrase
             if label and label not in unmatched:
@@ -515,6 +580,7 @@ def extract_symptoms(
         "symptoms": matched,
         "unmatched": unmatched,
         "gemini_terms": gemini_terms,
+        "evidence": evidence,
         "error": None,
         "message": msg,
     }
