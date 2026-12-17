@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
+import 'package:side_effect_tracker/data/speech_input.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
+import 'package:side_effect_tracker/screens/help_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
 
-/// Kısa not yazma, tarih/saatle kaydetme ve geçmiş notları listeleme ekranı.
+/// Screen to write a short note, save it with date and time, and list past notes.
 class DailyDiaryScreen extends StatefulWidget {
   const DailyDiaryScreen({super.key});
 
@@ -14,6 +16,7 @@ class DailyDiaryScreen extends StatefulWidget {
 class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
   final DiaryStorage _storage = DiaryStorage();
   final TextEditingController _controller = TextEditingController();
+  static const int _maxLength = 300;
 
   List<DiaryEntry> _entries = [];
   bool _isLoading = true;
@@ -21,7 +24,7 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
   @override
   void initState() {
     super.initState();
-    _loadEntries(); // Ekran ilk açıldığında kayıtlı notları cihazdan oku.
+    _loadEntries(); // Read the saved notes when the screen opens.
   }
 
   @override
@@ -32,11 +35,35 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
 
   Future<void> _loadEntries() async {
     final entries = await _storage.loadEntries();
-    if (!mounted) return; // Okuma bitmeden ekran kapandıysa setState yapma.
+    if (!mounted) return; // Screen closed before reading finished: do not call setState.
     setState(() {
       _entries = entries;
       _isLoading = false;
     });
+  }
+
+  /// Voice note: adds the spoken text to the box. Does not save; the user reads and corrects it first.
+  Future<void> _speak() async {
+    final String? spoken;
+    try {
+      spoken = await SpeechInput().listen();
+    } on SpeechUnavailable {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Voice input is not available on this device.')));
+      return;
+    }
+    if (spoken == null || spoken.trim().isEmpty || !mounted) return;
+
+    final typed = _controller.text.trim();
+    final text = typed.isEmpty ? spoken.trim() : '$typed ${spoken.trim()}';
+    final tooLong = text.characters.length > _maxLength;
+    _controller.text =
+        tooLong ? text.characters.take(_maxLength).toString() : text;
+    if (tooLong) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('The note was too long, the end was cut off.')));
+    }
   }
 
   Future<void> _saveNote() async {
@@ -50,15 +77,15 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
 
     final entry = DiaryEntry(text: text, createdAt: DateTime.now());
     setState(() {
-      _entries = [entry, ..._entries]; // En yeni not en üstte.
+      _entries = [entry, ..._entries]; // Newest note on top.
     });
     _controller.clear();
-    FocusScope.of(context).unfocus(); // Klavyeyi kapat.
+    FocusScope.of(context).unfocus(); // Close the keyboard.
 
     await _storage.saveEntries(_entries);
   }
 
-  /// Seçilen notu listeden siler ve cihazdaki kaydı günceller.
+  /// Deletes the chosen note from the list and updates the device storage.
   Future<void> _deleteEntry(DiaryEntry entry) async {
     setState(() {
       _entries = _entries.where((e) => e != entry).toList();
@@ -68,9 +95,12 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Tek bir ListView: klavye açılınca küçük ekranda taşma (overflow) olmaz.
+    // One ListView: no overflow on small screens when the keyboard opens.
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily Diary')),
+      appBar: AppBar(
+        title: const Text('Daily Diary'),
+        actions: const [HelpButton()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -79,20 +109,30 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
             controller: _controller,
             minLines: 2,
             maxLines: 4,
-            maxLength: 300,
+            maxLength: _maxLength,
             decoration: const InputDecoration(
               labelText: 'How do you feel today?',
               border: OutlineInputBorder(),
             ),
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              key: const Key('saveNoteButton'),
-              onPressed: _saveNote,
-              icon: const Icon(Icons.save),
-              label: const Text('Save note'),
-            ),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('voiceNoteButton'),
+                onPressed: _speak,
+                icon: const Icon(Icons.mic_none),
+                label: const Text('Speak'),
+              ),
+              FilledButton.icon(
+                key: const Key('saveNoteButton'),
+                onPressed: _saveNote,
+                icon: const Icon(Icons.save),
+                label: const Text('Save note'),
+              ),
+            ],
           ),
           const Divider(height: 32),
           ..._buildEntryList(),

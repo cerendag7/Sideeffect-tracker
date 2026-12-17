@@ -1,9 +1,10 @@
+import 'package:side_effect_tracker/logic/red_flag_matcher.dart';
 import 'package:side_effect_tracker/models/side_effect.dart';
 
-/// Uyarının önem düzeyi; ekrandaki renk ve ikon buna göre seçilir.
+/// How serious the alert is; decides the colour and icon on screen.
 enum AlertLevel { info, warning, urgent }
 
-/// Ekranda gösterilecek uyarı.
+/// The alert shown on screen.
 class Alert {
   const Alert({required this.level, required this.title, required this.message});
 
@@ -12,9 +13,9 @@ class Alert {
   final String message;
 }
 
-/// Sıklıktan bağımsız olarak hemen doktora başvurulması gereken belirtiler.
-/// İlk üç ad uygulamadaki örnek senaryolar; son dördü backend'in (MedDRA) gönderdiği
-/// adlardır. Backend "Dyspnoea" gönderirse de kırmızı uyarı çıksın diye ikisi de listede.
+/// Symptoms that need a doctor immediately, whatever their frequency.
+/// The first three names are the demo scenarios of the app; the last four are the (MedDRA)
+/// names the backend sends. Both are listed so that "Dyspnoea" also gives a red alert.
 const List<String> redFlagSymptoms = [
   'Chest pain',
   'Difficulty breathing',
@@ -30,43 +31,8 @@ bool isRedFlag(String symptom) {
   return redFlagSymptoms.any((s) => s.toLowerCase() == key);
 }
 
-/// Güvenlik ağı: backend'in kelime eşlemesi bir acil belirtiyi kaçırsa bile uygulama
-/// notun metninde bu ifadeleri kendisi arar. Anahtar = ekranda gösterilen belirti adı.
-const Map<String, List<String>> redFlagPhrases = {
-  'Chest pain': [
-    'chest pain',
-    'chest tightness',
-    'tight chest',
-    'pain in my chest',
-    'pressure in my chest',
-  ],
-  'Difficulty breathing': [
-    'difficulty breathing',
-    'trouble breathing',
-    'hard to breathe',
-    'shortness of breath',
-    'short of breath',
-    'cannot breathe',
-    "can't breathe",
-    'cant breathe',
-    'dyspnea',
-    'dyspnoea',
-  ],
-  'Severe allergic reaction': [
-    'severe allergic',
-    'allergic reaction',
-    'anaphyla',
-    'swollen face',
-    'swollen tongue',
-    'swollen lips',
-    'swelling of the face',
-    'swelling of the throat',
-    'throat swelling',
-  ],
-};
-
-/// Backend'in aynı acil durum için kullandığı (MedDRA) adlar; çift uyarı çıkmasın diye
-/// yerel bulgu, backend aynı gruptan bir belirti döndürdüyse gösterilmez.
+/// The (MedDRA) names the backend uses for the same emergency. To avoid two alerts, the app's
+/// own finding is hidden when the backend already returned a symptom of the same group.
 const Map<String, List<String>> redFlagBackendNames = {
   'Chest pain': ['Chest pain'],
   'Difficulty breathing': ['Difficulty breathing', 'Dyspnoea'],
@@ -78,32 +44,33 @@ const Map<String, List<String>> redFlagBackendNames = {
   ],
 };
 
-/// Notun metninde geçen acil belirtileri döndürür (büyük/küçük harf fark etmez).
-/// Basit ifade araması: "no chest pain" gibi olumsuz cümlede de uyarır; güvenli taraf bu.
+/// Safety net: the app searches the note itself, in case the backend misses an emergency.
+/// The rules are in red_flag_matcher.dart (typing mistakes are found too).
+/// It also warns for "no chest pain": that is the safe side.
 List<String> redFlagsInNote(String note) {
-  final text = note.toLowerCase().replaceAll('’', "'");
+  final found = {for (final hit in findRedFlags(note)) hit.flag};
   return [
-    for (final entry in redFlagPhrases.entries)
-      if (entry.value.any(text.contains)) entry.key,
+    for (final flag in [chestPain, difficultyBreathing, severeAllergy])
+      if (found.contains(flag)) flag,
   ];
 }
 
-/// [flag] (ör. 'Difficulty breathing') ile [backendSymptom] (ör. 'Dyspnoea') aynı acil durum mu?
+/// Are [flag] ('Difficulty breathing') and [backendSymptom] ('Dyspnoea') the same emergency?
 bool isSameRedFlag(String flag, String backendSymptom) {
   final key = backendSymptom.trim().toLowerCase();
   return (redFlagBackendNames[flag] ?? const <String>[])
       .any((name) => name.toLowerCase() == key);
 }
 
-/// Uyarı kuralı: önce red-flag, sonra boxed warning, en son sıklık.
-/// [frequency] null ise belirti, ilacın bilinen yan etkileri arasında yok demektir.
-/// [boxedWarning] true ise belirti ilacın etiketinde en ciddi uyarı bölümünde geçer.
+/// Alert rule: first red flag, then boxed warning, then frequency.
+/// [frequency] null means the symptom is not a known side effect of the medicine.
+/// [boxedWarning] true means the symptom is in the most serious warning section of the label.
 Alert alertFor({
   required String symptom,
   Frequency? frequency,
   bool boxedWarning = false,
 }) {
-  // Kural 1: Red-flag belirti -> sıklık ne olursa olsun acil uyarı.
+  // Rule 1: red-flag symptom -> urgent alert, whatever the frequency.
   if (isRedFlag(symptom)) {
     return Alert(
       level: AlertLevel.urgent,
@@ -113,7 +80,7 @@ Alert alertFor({
     );
   }
 
-  // Kural 2: Etiketin boxed warning bölümünde geçiyorsa sıklık ne olursa olsun ciddi uyarı.
+  // Rule 2: in the boxed warning of the label -> serious warning, whatever the frequency.
   if (boxedWarning) {
     return Alert(
       level: AlertLevel.warning,
@@ -124,31 +91,31 @@ Alert alertFor({
     );
   }
 
-  // switch ifadesi: Dart her durumun (common, rare, unknown, null) ele alındığını
-  // derlerken kontrol eder.
+  // switch expression: Dart checks at compile time that every case
+  // (common, rare, unknown, null) is handled.
   return switch (frequency) {
-    // Kural 3: Nadir yan etki -> uyarı, doktora danış.
+    // Rule 3: rare side effect -> warning, ask a doctor.
     Frequency.rare => Alert(
         level: AlertLevel.warning,
         title: 'Rare side effect',
         message: '$symptom is a rare side effect. '
             'Contact your doctor or pharmacist.',
       ),
-    // Kural 4: Sık görülen yan etki -> bilgi notu.
+    // Rule 4: common side effect -> info note.
     Frequency.common => Alert(
         level: AlertLevel.info,
         title: 'Common side effect',
         message: '$symptom is a common side effect. '
             'Tell your doctor if it continues or gets worse.',
       ),
-    // Kural 5: Bilinen yan etki ama etikette sıklık yok -> bilgi notu.
+    // Rule 5: known side effect without a frequency on the label -> info note.
     Frequency.unknown => Alert(
         level: AlertLevel.info,
         title: 'Known side effect',
         message: '$symptom is a listed side effect, but the label gives no '
             'frequency. Tell your doctor if it continues or gets worse.',
       ),
-    // Kural 6: Bilinen yan etki değil -> bilgi notu.
+    // Rule 6: not a known side effect -> info note.
     null => Alert(
         level: AlertLevel.info,
         title: 'Not a listed side effect',
@@ -158,7 +125,7 @@ Alert alertFor({
   };
 }
 
-/// Uyarı kuralları tablosunun bir satırı (ekranda ve dokümanda gösterilir).
+/// One row of the alert rules table (shown on screen and in the docs).
 class AlertRule {
   const AlertRule({
     required this.symptomType,
@@ -173,7 +140,7 @@ class AlertRule {
   final AlertLevel level;
 }
 
-/// alertFor() ile birebir aynı kurallar; test bu uyumu kontrol eder.
+/// Exactly the same rules as alertFor(); a test checks this.
 const List<AlertRule> alertRulesTable = [
   AlertRule(
     symptomType: 'Red flag: chest pain, difficulty breathing (dyspnoea), '

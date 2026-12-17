@@ -125,7 +125,7 @@ and `results/`.
 
 | Method | Precision | Recall | F1 | Notes fully right |
 |---|---|---|---|---|
-| Dictionary | 83.8% | 56.4% | 67.5% | 57/100 |
+| Dictionary | 84.5% | 59.4% | 69.8% | 59/100 |
 | Gemini, prompt v1 | 91.3% | 93.1% | 92.2% | 91/100 |
 | Gemini, prompt v2 | 99.0% | 99.0% | 99.0% | 98/100 |
 
@@ -151,6 +151,35 @@ What this shows:
     felt nauseous" (note 71) are counted for the user, and "Nose started bleeding" (note 36)
     becomes Haemorrhage instead of Epistaxis. Gemini gets all three right. The words are kept,
     because for the fallback, finding a symptom matters more than these mistakes.
+
+- 17 December: the dictionary now also uses the emergency rules of `app/red_flags.py` (next section).
+  Development notes 41 and 42 are fixed by this; nothing changed on the test set. This run used the names
+  expected in the test notes plus the dictionary's own names instead of the full `sider.db`. With that list the
+  old code gives exactly the old saved answers, so the numbers can be compared.
+
+## Emergency symptoms: missing wordings and typing mistakes
+
+An emergency symptom must be found without Gemini and without internet. The first version looked for 24 fixed
+phrases, so "my chest hurts" or "dificulty breathing" gave no red alert. `app/red_flags.py` and the app's
+`lib/logic/red_flag_matcher.dart` now share two kinds of rules:
+
+- pairs of words close together in one sentence part: chest … hurts, can't … breathe, tongue … swollen;
+- fixed phrases ("out of breath", "allergic reaction").
+
+Words of 5-7 letters may have one typing mistake, longer ones two. Short words must be exact, because "can" and
+"cant" mean the opposite.
+
+`tests/red_flag_notes.json` has 72 notes and is run against both versions:
+
+| | Emergency notes found | Other notes left quiet |
+|---|---|---|
+| Before (24 phrases) | 8 of 51 | 21 of 21 |
+| Now | 51 of 51 | 21 of 21 |
+
+These notes were written together with the rules, so this shows what was fixed, not how well new notes will do.
+Known limits: "no chest pain" and other people's symptoms still give a red alert in the app (on purpose, the safe
+side), only English is understood, and only the three groups chest pain, breathing and severe allergy are covered.
+Stroke signs, fainting, heavy bleeding or thoughts of suicide give no red alert.
 
 ## Week 6: the mistakes of prompt v1 and what changed in v2
 

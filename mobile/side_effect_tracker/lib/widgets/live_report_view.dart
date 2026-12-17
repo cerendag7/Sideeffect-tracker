@@ -2,16 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
+import 'package:side_effect_tracker/logic/alert_reason.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
+import 'package:side_effect_tracker/logic/note_checker.dart';
+import 'package:side_effect_tracker/logic/red_flag_matcher.dart';
 import 'package:side_effect_tracker/logic/report_summary.dart';
+import 'package:side_effect_tracker/logic/risk_level.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
+import 'package:side_effect_tracker/widgets/ai_consent.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
+import 'package:side_effect_tracker/widgets/highlighted_note.dart';
+import 'package:side_effect_tracker/widgets/risk_indicator.dart';
+import 'package:side_effect_tracker/widgets/why_this_alert.dart';
 
-/// Gerçek rapor: kayıtlı ilaçlar + günlüğün son notu backend'e (POST /report) gider,
-/// gelen belirtiler ve uyarılar gösterilir.
+/// The real report: saved medicines + the latest diary note go to the backend (POST /report),
+/// then the symptoms and alerts are shown.
 class LiveReportView extends StatefulWidget {
   const LiveReportView({super.key, required this.api});
 
@@ -24,13 +32,14 @@ class LiveReportView extends StatefulWidget {
 class _LiveReportViewState extends State<LiveReportView> {
   final MedicineStorage _medicineStorage = MedicineStorage();
   final DiaryStorage _diaryStorage = DiaryStorage();
+  late final NoteChecker _checker = NoteChecker(widget.api);
 
   bool _loading = false;
   String? _error;
   ReportResponse? _report;
   DiaryEntry? _entry;
-  // Uygulamanın kendi acil belirti taraması (backend'den bağımsız güvenlik ağı).
-  List<String> _localFlags = const [];
+  // The app's own emergency check (a safety net that does not need the backend).
+  List<RedFlagHit> _localFlags = const [];
 
   Future<void> _check() async {
     setState(() {
@@ -40,7 +49,7 @@ class _LiveReportViewState extends State<LiveReportView> {
       _localFlags = const [];
     });
 
-    // Her basışta cihazdan taze oku: sekme açık kalırken ilaç/not değişmiş olabilir.
+    // Read from the device each time: medicines or notes may have changed meanwhile.
     final medicines = await _medicineStorage.loadMedicines();
     final entries = await _diaryStorage.loadEntries();
     if (!mounted) return;
@@ -60,15 +69,12 @@ class _LiveReportViewState extends State<LiveReportView> {
       return;
     }
 
-    final entry = entries.first; // loadEntries en yeni notu başa koyar.
-    // Acil belirti taraması internet gerektirmez; backend hata verse bile uyarı görünür.
-    final localFlags = redFlagsInNote(entry.text);
+    final entry = entries.first; // loadEntries puts the newest note first.
+    // The emergency check needs no internet; its alert shows even if the backend fails.
+    final localFlags = findRedFlags(entry.text);
     setState(() => _localFlags = localFlags);
     try {
-      final report = await widget.api.report(
-        medicines: medicines,
-        note: entry.text,
-      );
+      final report = await _checker.check(entry, medicines);
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -99,6 +105,7 @@ class _LiveReportViewState extends State<LiveReportView> {
           style: textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
+        const AiConsentCard(),
         FilledButton.icon(
           key: const Key('checkNoteButton'),
           onPressed: _loading ? null : _check,
@@ -123,7 +130,8 @@ class _LiveReportViewState extends State<LiveReportView> {
         ],
         if (report == null && _localFlags.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _LocalRedFlags(flags: _localFlags),
+          const RiskIndicator(level: RiskLevel.high),
+          _LocalRedFlags(hits: _localFlags),
         ],
         if (report != null && entry != null) ...[
           const SizedBox(height: 16),
@@ -134,7 +142,7 @@ class _LiveReportViewState extends State<LiveReportView> {
   }
 }
 
-/// Backend cevabını ekranda gösterir: not bilgisi, belirtiler ve eşleşen ilaçlar.
+/// Shows the backend answer: note details, symptoms and matching medicines.
 class _ReportResult extends StatelessWidget {
   const _ReportResult({
     required this.report,
@@ -144,22 +152,51 @@ class _ReportResult extends StatelessWidget {
 
   final ReportResponse report;
   final DiaryEntry entry;
-  final List<String> localFlags;
+  final List<RedFlagHit> localFlags;
+
+  /// Urgent alerts first; alerts of the same level keep the order of the backend.
+  List<SymptomResult> _mostSeriousFirst(List<SymptomResult> results) => [
+        for (final level in [
+          AlertLevel.urgent,
+          AlertLevel.warning,
+          AlertLevel.info,
+        ])
+          ...results.where((r) => alertForResult(r).level == level),
+      ];
+
+  /// If the backend sent no words, use the emergency words the app found itself.
+  List<String> _wordsFor(String symptom) {
+    final words = report.note.evidence[symptom] ?? const <String>[];
+    if (words.isNotEmpty) return words;
+    return [
+      for (final hit in localFlags)
+        if (isSameRedFlag(hit.flag, symptom)) hit.found,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final note = report.note;
     final usedGemini = note.method == 'gemini';
-    // Backend'in zaten gösterdiği acil durumları tekrar göstermeyiz.
+    // Do not repeat emergencies the backend already shows.
+    final missedNames = missedRedFlags(entry.text, report);
     final missedFlags = [
-      for (final flag in localFlags)
-        if (!report.results.any((r) => isSameRedFlag(flag, r.symptom))) flag,
+      for (final hit in localFlags)
+        if (missedNames.contains(hit.flag)) hit,
     ];
+    final risk = overallRisk([
+      if (missedFlags.isNotEmpty) AlertLevel.urgent,
+      for (final r in report.results) alertForResult(r).level,
+    ]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        RiskIndicator(
+          level: risk,
+          incomplete: report.unknownMedicines.isNotEmpty,
+        ),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -171,7 +208,13 @@ class _ReportResult extends StatelessWidget {
                   style: textTheme.labelLarge,
                 ),
                 const SizedBox(height: 4),
-                Text(entry.text),
+                HighlightedNote(
+                  text: entry.text,
+                  words: [
+                    ...note.evidence.values.expand((words) => words),
+                    for (final hit in missedFlags) hit.found,
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   usedGemini
@@ -194,11 +237,14 @@ class _ReportResult extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 12),
-        if (missedFlags.isNotEmpty) _LocalRedFlags(flags: missedFlags),
+        if (missedFlags.isNotEmpty) _LocalRedFlags(hits: missedFlags),
         if (report.results.isEmpty && missedFlags.isEmpty)
           const Text('No known symptom was found in this note.')
         else
-          for (final result in report.results) _SymptomCard(result: result),
+          for (final result in _mostSeriousFirst(report.results)) _SymptomCard(
+              result: result,
+              words: _wordsFor(result.symptom),
+            ),
         if (note.unmatched.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -218,17 +264,20 @@ class _ReportResult extends StatelessWidget {
   }
 }
 
-/// Tek belirti: uyarı kartı + hangi ilaçta, hangi sıklıkta görüldüğü.
+/// One symptom: its alert card and the medicines that list it, with frequency.
 class _SymptomCard extends StatelessWidget {
-  const _SymptomCard({required this.result});
+  const _SymptomCard({required this.result, required this.words});
 
   final SymptomResult result;
+
+  /// The words that show this symptom (as typed in the note).
+  final List<String> words;
 
   @override
   Widget build(BuildContext context) {
     final alert = alertForResult(result);
-    // Bilgi kartı zaten "listede yok" der; ek satır sadece acil kartta gerekir,
-    // çünkü acil mesaj bu belirtinin ilaçta listelenmediğini söylemez.
+    // The info card already says "not listed"; only the urgent card needs the extra line,
+    // because the urgent message does not say that the symptom is not listed.
     final showNotListedNote =
         !result.isKnownSideEffect && alert.level == AlertLevel.urgent;
 
@@ -248,6 +297,7 @@ class _SymptomCard extends StatelessWidget {
               ? 'Not a listed side effect of your medicines.'
               : null,
         ),
+        WhyThisAlert(words: words, reason: alertReason(result)),
         for (final match in result.matches)
           ListTile(
             dense: true,
@@ -268,18 +318,23 @@ class _SymptomCard extends StatelessWidget {
   }
 }
 
-/// Notta acil belirti ifadesi bulunduğunda kırmızı uyarı kartları (uygulamanın kendi kontrolü).
+/// Red alert cards for emergency words found in the note (the app's own check).
 class _LocalRedFlags extends StatelessWidget {
-  const _LocalRedFlags({required this.flags});
+  const _LocalRedFlags({required this.hits});
 
-  final List<String> flags;
+  final List<RedFlagHit> hits;
 
   @override
   Widget build(BuildContext context) {
+    // One card per emergency: "my face and lips are swollen" must not give two cards.
+    final wordsOf = <String, List<String>>{};
+    for (final hit in hits) {
+      wordsOf.putIfAbsent(hit.flag, () => []).add(hit.found);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final flag in flags) ...[
+        for (final MapEntry(key: flag, value: words) in wordsOf.entries) ...[
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(flag, style: Theme.of(context).textTheme.titleMedium),
@@ -288,6 +343,7 @@ class _LocalRedFlags extends StatelessWidget {
             alert: alertFor(symptom: flag),
             subtitle: "Found by the app's own emergency check in your note.",
           ),
+          WhyThisAlert(words: words, reason: redFlagReason(flag)),
         ],
       ],
     );

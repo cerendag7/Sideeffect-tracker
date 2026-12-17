@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/screens/daily_diary_screen.dart';
+import 'package:side_effect_tracker/screens/insights_screen.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
 import 'package:side_effect_tracker/screens/side_effect_report_screen.dart';
 
-/// Alt menülü ana iskelet: 3 ekran arasında geçişi yönetir.
+/// Main frame with the bottom menu: switches between the 4 screens.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.api});
 
-  /// Testte sahte backend verilir; boşsa gerçek ApiClient kullanılır.
+  /// Tests pass a fake backend; if empty, the real ApiClient is used.
   final ApiClient? api;
 
   @override
@@ -18,16 +19,27 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
-  // Tek ApiClient, ilaç ve rapor ekranı tarafından paylaşılır.
+  // One ApiClient, shared by the screens.
   late final ApiClient _api = widget.api ?? ApiClient();
 
-  // IndexedStack ile tüm ekranlar canlı kalır:
-  // sekme değişince eklenen ilaçlar veya yazılan metin kaybolmaz.
+  /// Increases each time the Insights tab is opened, so the screen reads its data again.
+  final ValueNotifier<int> _insightsOpened = ValueNotifier(0);
+  static const int _insightsIndex = 3;
+
+  // IndexedStack keeps all screens alive: added medicines and
+  // typed text are not lost when the tab changes.
   late final List<Widget> _screens = [
     MedicineListScreen(api: _api),
     const DailyDiaryScreen(),
     SideEffectReportScreen(api: _api),
+    InsightsScreen(api: _api, refresh: _insightsOpened),
   ];
+
+  @override
+  void dispose() {
+    _insightsOpened.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +49,7 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
           setState(() => _selectedIndex = index);
+          if (index == _insightsIndex) _insightsOpened.value++;
         },
         destinations: const [
           NavigationDestination(
@@ -53,6 +66,11 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.assignment_outlined),
             selectedIcon: Icon(Icons.assignment),
             label: 'Report',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights),
+            label: 'Insights',
           ),
         ],
       ),

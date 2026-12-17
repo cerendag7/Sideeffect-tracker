@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:side_effect_tracker/config/api_config.dart';
+import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/models/medicine_photo.dart';
 
-/// Backend ile konuşan tek sınıf. Ekranlar HTTP ayrıntısını bilmez;
-/// sadece lookupDrug() ve report() çağırır, hataları ApiException olarak alır.
+/// The only class that talks to the backend. Screens know nothing about HTTP;
+/// they call its methods and get errors as an ApiException.
 class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
@@ -15,8 +18,8 @@ class ApiClient {
   final http.Client _client;
   final String baseUrl;
 
-  /// İlaç adını backend'de arar. Küçük yazım hataları ve büyük/küçük harf kabul edilir.
-  /// Bulunamazsa [DrugNotFoundException] (önerilerle), sunucuya ulaşılamazsa [ApiException] atar.
+  /// Looks up a medicine in the backend. Small typing mistakes and upper/lower case are accepted.
+  /// Throws [DrugNotFoundException] (with suggestions) or [ApiException] if the server is unreachable.
   Future<DrugLookup> lookupDrug(String name) async {
     final encoded = Uri.encodeComponent(name.trim());
     final response = await _send(
@@ -37,17 +40,20 @@ class ApiClient {
     );
   }
 
-  /// Günlük notu + ilaçlar gider, belirtiler ve kontrol sonucu gelir (POST /report).
-  /// İlk istek openFDA ve Gemini yüzünden birkaç saniye sürebilir.
+  /// Sends the diary note and the medicines, returns symptoms and check results (POST /report).
+  /// With [useAi] false (no permission from the user) the backend does not send the note to Gemini.
+  /// The first request can take a few seconds because of openFDA and Gemini.
   Future<ReportResponse> report({
     required List<String> medicines,
     required String note,
+    bool useAi = false,
   }) async {
     final response = await _send(
       () => _client.post(
         Uri.parse('$baseUrl/report'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'medicines': medicines, 'note': note}),
+        body: jsonEncode(
+            {'medicines': medicines, 'note': note, 'use_ai': useAi}),
       ),
       const Duration(seconds: 90),
     );
@@ -61,7 +67,63 @@ class ApiClient {
     return ReportResponse.fromJson(_decode(response));
   }
 
-  /// İsteği gönderir; ağ hatası ve zaman aşımını anlaşılır bir ApiException'a çevirir.
+  /// Turns the numbers of the week into sentences. The notes themselves are not sent.
+  Future<WeekSummary> weeklySummary(WeekStats week, {required bool useAi}) async {
+    final response = await _post(
+      '/weekly-summary',
+      {
+        'use_ai': useAi,
+        'days': [
+          for (final day in week.days)
+            {
+              'date': day.date.toIso8601String().substring(0, 10),
+              'notes': day.checkedNotes,
+              'symptoms': day.symptoms,
+              'level': apiLevel(day.risk),
+            },
+        ],
+      },
+      const Duration(seconds: 40),
+    );
+    final json = _decode(response);
+    return WeekSummary(
+      text: json['text'] as String? ?? '',
+      usedAi: json['method'] == 'gemini',
+    );
+  }
+
+  /// Reads a photo of a medicine box (Gemini). Called only if the user allowed AI.
+  Future<List<PhotoMedicine>> readMedicinePhoto(Uint8List photo) async {
+    final response = await _post(
+      '/medicine-from-photo',
+      {'image_base64': base64Encode(photo)},
+      const Duration(seconds: 60),
+    );
+    final items = (_decode(response)['items'] as List<dynamic>?) ?? const [];
+    return [
+      for (final item in items)
+        PhotoMedicine.fromJson(item as Map<String, dynamic>),
+    ];
+  }
+
+  Future<http.Response> _post(
+      String path, Map<String, dynamic> body, Duration timeout) async {
+    final response = await _send(
+      () => _client.post(
+        Uri.parse('$baseUrl$path'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ),
+      timeout,
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(_detailMessage(response) ??
+          'Server error (${response.statusCode}).');
+    }
+    return response;
+  }
+
+  /// Sends the request; turns network errors and timeouts into a readable ApiException.
   Future<http.Response> _send(
     Future<http.Response> Function() request,
     Duration timeout,
@@ -77,7 +139,7 @@ class ApiClient {
 
   Map<String, dynamic> _decode(http.Response response) {
     try {
-      // bodyBytes + utf8: Türkçe/özel karakterler bozulmasın.
+      // bodyBytes + utf8: keeps special characters intact.
       return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
       throw const ApiException('Unexpected answer from the server.');
@@ -96,7 +158,7 @@ class ApiClient {
         );
       }
     } on ApiException {
-      // Cevap okunamadı: önerisiz "bulunamadı" döneriz.
+      // The answer could not be read: return "not found" without suggestions.
     }
     return const DrugNotFoundException('Drug not found');
   }
@@ -107,7 +169,7 @@ class ApiClient {
       if (detail is Map<String, dynamic>) return detail['message'] as String?;
       if (detail is String) return detail;
     } on ApiException {
-      // Okunamadı.
+      // Could not be read.
     }
     return null;
   }

@@ -10,7 +10,7 @@ are known side effects of the medicines they take.
 ```
 Mobile app (Flutter)                       Backend (Python, FastAPI)
   medicine list    ── GET /drugs/{name}/side-effects ──►  drug found? (typos and other names accepted)
-  daily diary note ── POST /report ──────────────────►  1. symptoms from the note (Gemini, Student 2)
+  daily diary note ── POST /report ──────────────────►  1. symptoms from the note (Gemini, keyword fallback; Student 2)
                                                          2. known side effects of the medicines
                                                             (SIDER + OnSIDES: frequency, boxed warning)
                                                          3. FDA report counts (openFDA)
@@ -22,7 +22,7 @@ Mobile app (Flutter)                       Backend (Python, FastAPI)
 | Folder | Part | Owner | Branch |
 |---|---|---|---|
 | [`backend/`](backend/) | Database (SIDER + OnSIDES + TİTCK → SQLite), openFDA, REST API: side effects, safety warnings, barcode/DataMatrix, stock, PDF report, emergency card | Student 1 | `backend/student1` |
-| [`backend/app/symptoms.py`](backend/app/symptoms.py) and its scripts/tests | Symptom extraction from diary notes (Gemini) | Student 2 | `student2-symptoms` |
+| [`backend/app/symptoms.py`](backend/app/symptoms.py), its scripts/tests and [`backend/evaluation/`](backend/evaluation/) | Symptom detection in diary notes: keyword dictionary and Gemini, 100 test notes, comparison of the two | Student 2 | `student2-symptoms` |
 | [`mobile/`](mobile/) | Flutter app: medicine list, diary, report, alert rules | Student 3 | `mobile/student3`, `mobile/week5-6` |
 
 Each student works on their own branch; work reaches `main` through pull requests.
@@ -33,7 +33,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Backend:** see [backend/README.md](backend/README.md) (setup, every endpoint with an example).
   Data sources are described in [backend/DATA.md](backend/DATA.md).
 - **Mobile app:** see [mobile/README.md](mobile/README.md) (APK or Flutter).
-- **Symptom extraction** needs a Gemini API key in the `GEMINI_API_KEY` environment variable.
+- **Symptom extraction** uses Gemini (`gemini-3.5-flash-lite`) with a free API key from
+  <https://aistudio.google.com/apikey> in the `GEMINI_API_KEY` environment variable.
+  Without a key the app still works with simple keyword matching and says so.
+
+## Results
+
+Symptom detection on 50 test notes that were not used while developing
+(details: [backend/evaluation/README.md](backend/evaluation/README.md)):
+
+| Method | Precision | Recall | F1 |
+|---|---|---|---|
+| Keyword dictionary | 79.4% | 56.2% | 65.9% |
+| Gemini (improved prompt) | 100.0% | 97.9% | 98.9% |
 
 ## Data sources
 

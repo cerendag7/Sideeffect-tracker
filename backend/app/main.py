@@ -7,6 +7,7 @@ Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 """
 
 from datetime import date
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.check import check
 from app.datamatrix import NotADataMatrix, parse_datamatrix
+from app.medicine_photo import BadImage, PhotoReadingFailed, read_medicine_photo
 from app.pdf_report import doctor_report_pdf, emergency_card, emergency_card_pdf
 from app.report import EmptyNote, make_report
 from app.safety import safety_check
@@ -28,6 +30,7 @@ from app.sider import (
     get_side_effect_names,
     get_side_effects,
 )
+from app.weekly_summary import weekly_summary
 
 app = FastAPI(
     title="SideEffect Tracker API",
@@ -120,6 +123,7 @@ def check_symptoms(request: CheckRequest):
 class ReportRequest(BaseModel):
     medicines: list[str] = Field(examples=[["aspirin", "omeprazole"]])
     note: str = Field(examples=["Since this morning I feel dizzy and a bit sick, and my head hurts."])
+    use_ai: bool = Field(True, description="false: the user did not allow AI, the note is not sent to Gemini")
 
 
 @app.post("/report")
@@ -130,12 +134,63 @@ def diary_report(request: ReportRequest):
     and then checked against the medicines exactly like POST /check.
     `note.method` says how the symptoms were found: "gemini", or "dictionary"
     (simple keyword matching) when Gemini could not be used; `note.warning` then says why.
+    `note.evidence` lists the words of the note behind each symptom ("Why this alert?").
+    With `use_ai: false` the note is never sent to Gemini.
     An empty note is answered with 400.
     """
     try:
-        return make_report(request.medicines, request.note)
+        return make_report(request.medicines, request.note, use_ai=request.use_ai)
     except EmptyNote as exc:
         raise HTTPException(status_code=400, detail={"message": str(exc)})
+
+
+class SummaryDay(BaseModel):
+    date: date
+    notes: int = Field(ge=0, le=100, description="checked notes on this day")
+    symptoms: list[str] = Field(default=[], max_length=50)
+    level: Literal["none", "info", "warning", "urgent"] = "none"
+
+
+class WeeklySummaryRequest(BaseModel):
+    days: list[SummaryDay] = Field(max_length=7)
+    use_ai: bool = False
+
+
+@app.post("/weekly-summary")
+def week_in_words(request: WeeklySummaryRequest):
+    """The week in a few sentences. Gets only counted results, never the diary notes.
+
+    `method` is "gemini" or "plain" (sentences made by code: AI not allowed, not available,
+    or its text did not match the facts; `warning` then says which).
+    Symptoms that are not side-effect names in the database are ignored.
+    """
+    names = {name.lower(): name for name in get_side_effect_names()}
+    days = [
+        {**day.model_dump(),
+         "symptoms": sorted({names[s.strip().lower()] for s in day.symptoms if s.strip().lower() in names})}
+        for day in request.days
+    ]
+    return weekly_summary(days, use_ai=request.use_ai, all_symptoms=list(names.values()))
+
+
+class PhotoRequest(BaseModel):
+    image_base64: str = Field(max_length=7_000_000, description="JPEG, PNG or WebP, 5 MB at most")
+
+
+@app.post("/medicine-from-photo")
+def medicine_from_photo(request: PhotoRequest):
+    """Medicine names on a photo of the box, read with Gemini. The photo is not stored.
+
+    `drug` is the name in our database, or null (then `suggestions` has similar names).
+    The app must let the user confirm: a photo can be misread.
+    400: not a usable photo. 503: Gemini could not be used; the user can type the name instead.
+    """
+    try:
+        return read_medicine_photo(request.image_base64)
+    except BadImage as exc:
+        raise HTTPException(status_code=400, detail={"message": str(exc)})
+    except PhotoReadingFailed as exc:
+        raise HTTPException(status_code=503, detail={"message": f"The photo could not be read: {exc}"})
 
 
 @app.get("/side-effects")

@@ -5,7 +5,7 @@ Each student works on their own branch. Work reaches `main` only through a pull 
 | Branch | Who | Folder |
 |---|---|---|
 | `backend/student1` | Student 1 — Backend | `backend/` (except the files below) |
-| `student2-symptoms` | Student 2 — Symptom detection | `backend/app/symptoms.py`, `backend/scripts/gemini_*.py`, `backend/tests/test_symptoms.py`, `backend/tests/test_notes.json` |
+| `student2-symptoms` | Student 2 — Symptom detection | `backend/app/symptoms.py`, `backend/scripts/gemini_*.py`, `backend/tests/test_symptoms.py`, `backend/tests/test_notes.json`, `backend/evaluation/` |
 | `mobile/student3` | Student 3 — Mobile app | `mobile/` |
 | `main` | everyone, through pull requests only | — |
 
