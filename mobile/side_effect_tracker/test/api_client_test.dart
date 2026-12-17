@@ -132,6 +132,7 @@ void main() {
       expect(jsonDecode(seen.body), {
         'medicines': ['omeprazole', 'aspirin'],
         'note': 'I feel dizzy',
+        'use_ai': false, // never true without permission
       });
 
       expect(report.note.method, 'gemini');
