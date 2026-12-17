@@ -1,8 +1,8 @@
 """Shared test setup for the backend tests.
 
-Every test gets its own small database (SIDER + OnSIDES rows  written below) and its own empty openFDA cache, so the tests:
+Every test gets its own small database (SIDER + OnSIDES + TİTCK rows written below) and its own empty openFDA cache, so the tests:
   - do not need the real data files (no download, no build_db.py),
-  - never call openFDA or Gemini over the internet,
+  - never call openFDA (reports or labels) or Gemini over the internet,
   - always see the same data, so the expected answers are fixed.
 """
 
@@ -10,6 +10,7 @@ import sqlite3
 
 import pytest
 
+import app.labels as labels
 import app.openfda as openfda
 import app.sider as sider
 from scripts.build_db import SCHEMA
@@ -58,6 +59,56 @@ PAIRS = [
 
 FAKE_FDA_REPORTS = 1234
 
+# Turkish medicines (TİTCK list). Barcodes made up for the tests.
+# (barcode, product, brand, Turkish ingredients, ATC code)
+TR_PRODUCTS = [
+    ("8690000000011", "PAROL 500 MG TABLET, 20 TABLET", "parol", "parasetamol", "N02BE01"),
+    ("8690000000028", "MINOSET 500 MG TABLET, 20 ADET", "minoset", "parasetamol", "N02BE01"),
+    ("8690000000035", "CORASPIN 100 MG ENTERIK KAPLI TABLET", "coraspin", "asetilsalisilik asit", "B01AC06"),
+    ("8690000000042", "NUROFEN 400 MG FILM KAPLI TABLET", "nurofen", "ibuprofen", "M01AE01"),
+    ("8690000000059", "APRANAX FORT 550 MG TABLET", "apranax fort", "naproksen sodyum", "M01AE02"),
+    ("8690000000066", "AUGMENTIN BID 1000 MG TABLET", "augmentin bid",
+     "amoksisilin trihidrat, potasyum klavulanat", "J01CR02"),
+    ("8690000000073", "ORFARIN 5 MG TABLET", "orfarin", "varfarin sodyum", "B01AA03"),
+    ("8690000000080", "GIZEM KREM", "gizem", "bilinmeyen bitki özü", ""),
+    # drug classes come only from one-ingredient products (a combination's ATC code
+    # can belong to its other ingredient), so amoxicillin needs one of its own
+    ("8690000000097", "LARGOPEN 1 G TABLET", "largopen", "amoksisilin trihidrat", "J01CA04"),
+]
+# (barcode, Turkish ingredient, English name or None, method)
+TR_PRODUCT_DRUGS = [
+    ("8690000000011", "parasetamol", "acetaminophen", "name"),
+    ("8690000000028", "parasetamol", "acetaminophen", "name"),
+    ("8690000000035", "asetilsalisilik asit", "aspirin", "name"),
+    ("8690000000042", "ibuprofen", "ibuprofen", "atc"),
+    ("8690000000059", "naproksen", "naproxen", "atc"),          # not in the side-effect tables
+    ("8690000000066", "amoksisilin", "amoxicillin", "atc"),
+    ("8690000000066", "klavulanat", "clavulanate", "name"),
+    ("8690000000073", "varfarin", "warfarin", "atc"),
+    ("8690000000080", "bilinmeyen bitki özü", None, "none"),
+    ("8690000000097", "amoksisilin", "amoxicillin", "atc"),
+]
+
+# Short made-up label sections (app/labels.py), so tests never call openFDA
+FAKE_LABELS = {
+    "warfarin": {
+        "boxed_warning": "WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "contraindications": "Warfarin is contraindicated in pregnancy.",
+        "drug_interactions": "Antiplatelet agents such as aspirin increase the bleeding risk. "
+                             "NSAIDs also increase the risk.",
+    },
+    "ibuprofen": {
+        "contraindications": "Known hypersensitivity to ibuprofen. Asthma or allergic-type reactions "
+                             "after taking aspirin or other NSAIDs.",
+        "warnings": "NSAIDs can lead to new onset of hypertension.",
+    },
+    "amoxicillin": {
+        "contraindications": "A serious hypersensitivity reaction to amoxicillin or to other "
+                             "beta-lactam antibacterials such as penicillins.",
+    },
+    "acetaminophen": {"warnings": "Liver warning: ask a doctor before use if you have liver disease."},
+}
+
 
 @pytest.fixture(autouse=True)
 def test_database(tmp_path, monkeypatch):
@@ -67,6 +118,8 @@ def test_database(tmp_path, monkeypatch):
     con.executemany("INSERT INTO drugs VALUES (?, ?, ?)", DRUGS)
     con.executemany("INSERT INTO side_effects VALUES (?, ?)", SIDE_EFFECTS)
     con.executemany("INSERT INTO drug_side_effects VALUES (?, ?, ?, ?, ?, ?)", PAIRS)
+    con.executemany("INSERT INTO tr_products VALUES (?, ?, ?, ?, ?)", TR_PRODUCTS)
+    con.executemany("INSERT INTO tr_product_drugs VALUES (?, ?, ?, ?)", TR_PRODUCT_DRUGS)
     con.commit()
     con.close()
 
@@ -74,4 +127,5 @@ def test_database(tmp_path, monkeypatch):
     monkeypatch.setattr(openfda, "CACHE_PATH", tmp_path / "openfda_cache_test.db")
     # No internet in tests: every openFDA question gets the same fake answer
     monkeypatch.setattr(openfda, "_ask_openfda", lambda drug, side_effect: FAKE_FDA_REPORTS)
+    monkeypatch.setattr(labels, "_ask_label", lambda drug: FAKE_LABELS.get(drug, {}))
     yield db_path

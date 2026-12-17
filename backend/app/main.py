@@ -11,12 +11,17 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.check import check
+from app.datamatrix import NotADataMatrix, parse_datamatrix
 from app.medicine_photo import BadImage, PhotoReadingFailed, read_medicine_photo
+from app.pdf_report import doctor_report_pdf, emergency_card, emergency_card_pdf
 from app.report import EmptyNote, make_report
+from app.safety import safety_check
+from app.stock import stock_status
+from app.turkish import brand_names, fold, lookup_barcode
 from app.sider import (
     DatabaseMissing,
     find_drug,
@@ -30,7 +35,8 @@ from app.weekly_summary import weekly_summary
 app = FastAPI(
     title="SideEffect Tracker API",
     description=(
-        "Drug side effects from SIDER 4.1 and OnSIDES v3.1.1, FDA report counts from openFDA. "
+        "Drug side effects from SIDER 4.1 and OnSIDES v3.1.1, FDA report counts and drug labels "
+        "from openFDA, Turkish medicines (barcodes, brand names) from the TİTCK list. "
         "Educational prototype, not medical advice."
     ),
     version="1.0.0",
@@ -57,11 +63,16 @@ def list_drugs(search: str = "", limit: int = Query(20, ge=1, le=100)):
     """Drug names that start with `search` (for the app's medicine search box).
 
     Example: /drugs?search=asp -> ["aspirin", "asparaginase", ...]
-    Other names count too: /drugs?search=parac -> ["acetaminophen"].
+    Other names count too: /drugs?search=parac -> ["acetaminophen"],
+    and Turkish brands: /drugs?search=parol -> ["acetaminophen"].
     """
     search = search.strip().lower()
-    matches = {name for name in get_drug_names() if name.startswith(search)}
+    names = set(get_drug_names())
+    matches = {name for name in names if name.startswith(search)}
     matches |= {name for other, name in get_aliases().items() if other.startswith(search)}
+    if search:
+        key = fold(search)
+        matches |= {name for brand, name in brand_names().items() if brand.startswith(key) and name in names}
     return sorted(matches)[:limit]
 
 
@@ -189,3 +200,171 @@ def list_side_effects():
     Used by the symptom extraction part to match symptoms to these terms.
     """
     return get_side_effect_names()
+
+
+# ---------- Turkish medicines: barcode and DataMatrix code ----------
+
+@app.get("/barcode/{code}")
+def barcode(code: str):
+    """The Turkish medicine with this barcode (the 13 digits under the box's barcode).
+
+    Example: /barcode/8699536090115 -> PAROL 500 MG TABLET, active ingredient
+    parasetamol = acetaminophen. `in_side_effect_database` says if
+    /drugs/{name}/side-effects knows the ingredient. 404 if the barcode is not in the list.
+    """
+    product = lookup_barcode(code)
+    if product is None:
+        raise HTTPException(status_code=404, detail={"message": f"Barcode '{code}' not found in the TİTCK list"})
+    return product
+
+
+class ScanRequest(BaseModel):
+    code: str = Field(examples=["(01)08699536090115(21)ABC123(17)280131(10)LOT42"])
+
+
+@app.post("/scan")
+def scan(request: ScanRequest):
+    """A scanned code in -> the medicine, plus serial number, batch and expiry date.
+
+    Accepts the box's square code (GS1 DataMatrix) in any form a scanner gives, or a plain
+    13-digit barcode. `product` is null if the barcode is not in the TİTCK list.
+    400 if the code cannot be read.
+    """
+    code = request.code.strip()
+    if code.isdigit():
+        fields = {"gtin": None, "barcode": code, "serial": None, "batch": None,
+                  "expiry": None, "expired": None, "days_to_expiry": None}
+    else:
+        try:
+            fields = parse_datamatrix(code)
+        except NotADataMatrix as exc:
+            raise HTTPException(status_code=400, detail={"message": str(exc)})
+    return {**fields, "product": lookup_barcode(fields["barcode"])}
+
+
+# ---------- safety: interactions, allergies, diseases ----------
+
+class SafetyRequest(BaseModel):
+    medicines: list[str] = Field(examples=[["Coraspin", "warfarin", "Augmentin"]])
+    allergies: list[str] = Field(default=[], examples=[["penicillin"]])
+    conditions: list[str] = Field(default=[], examples=[["asthma", "kidney failure"]])
+
+
+@app.post("/safety")
+def safety(request: SafetyRequest):
+    """Warnings for the user's medicines, from the US drug labels (openFDA).
+
+    - `interactions`: pairs of medicines whose labels mention each other or each other's
+      drug class (e.g. the warfarin label lists NSAIDs), with the label sentence.
+    - `doubles`: the same ingredient twice (Parol + Minoset) or two medicines of one class.
+    - `allergy_alerts`: a medicine is, or belongs to the group of, an allergy (penicillin -> Augmentin).
+    - `condition_alerts`: the label warns about one of the user's diseases.
+    Severity: contraindicated > boxed_warning > interaction / warning.
+    Medicines, allergies and diseases may be written in Turkish or English;
+    `unrecognized` lists the allergies and diseases we could not use.
+    """
+    return safety_check(request.medicines, request.allergies, request.conditions)
+
+
+# ---------- stock and expiry ----------
+
+class StockItem(BaseModel):
+    medicine: str | None = Field(default=None, examples=["Parol"])
+    pills_left: float | None = Field(default=None, ge=0, examples=[10])
+    daily_dose: float | None = Field(default=None, gt=0, examples=[3])
+    expiry: date | None = Field(default=None, examples=["2027-01-31"])
+    datamatrix: str | None = Field(default=None, examples=["(01)08699536090115(21)A1(17)270131(10)L1"])
+
+
+class StockRequest(BaseModel):
+    items: list[StockItem]
+    today: date | None = Field(default=None, description="for testing; default is today")
+
+
+@app.post("/stock")
+def stock(request: StockRequest):
+    """Days left, refill reminder and expiry for each medicine box.
+
+    `refill_soon` when the pills last 7 days or less, `expires_soon` within 30 days,
+    `expires_before_finished` when the box expires before the pills run out.
+    A DataMatrix code gives the expiry date, serial and batch number by itself.
+    """
+    return stock_status([item.model_dump() for item in request.items], today=request.today)
+
+
+# ---------- PDF report for the doctor ----------
+
+class Patient(BaseModel):
+    name: str | None = Field(default=None, examples=["Jane Doe"])
+    birth_year: int | None = Field(default=None, examples=[1958])
+    sex: str | None = Field(default=None, examples=["female"])
+    allergies: list[str] = Field(default=[], examples=[["penicillin"]])
+    conditions: list[str] = Field(default=[], examples=[["asthma"]])
+
+
+class DiaryEntry(BaseModel):
+    date: date
+    note: str = ""
+    symptoms: list[str] = Field(default=[], description="side-effect names found for this note (from POST /report)")
+
+
+class DoctorReportRequest(BaseModel):
+    patient: Patient = Patient()
+    medicines: list[str] = Field(examples=[["Coraspin", "warfarin"]])
+    entries: list[DiaryEntry] = Field(default=[], examples=[[
+        {"date": "2026-12-10", "note": "My gums bleed when I brush my teeth.", "symptoms": ["Gingival bleeding"]}]])
+
+
+@app.post("/report/pdf", response_class=Response,
+          responses={200: {"content": {"application/pdf": {}}, "description": "The PDF file"}})
+def report_pdf(request: DoctorReportRequest):
+    """A PDF to show the doctor: patient, medicines, which noted symptoms are known
+    side effects (label frequency, boxed warning, FDA reports, days noted), safety
+    warnings and the diary. The app sends the diary; nothing is stored on the server.
+    """
+    pdf = doctor_report_pdf(
+        request.patient.model_dump(), request.medicines,
+        [{**e.model_dump(), "date": e.date.isoformat()} for e in request.entries])
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="side-effect-report.pdf"'})
+
+
+# ---------- emergency card ----------
+
+class Contact(BaseModel):
+    name: str = Field(examples=["John Doe"])
+    phone: str = Field(examples=["0532 000 00 00"])
+    relation: str | None = Field(default=None, examples=["son"])
+
+
+class EmergencyCardRequest(BaseModel):
+    name: str = Field(examples=["Jane Doe"])
+    birth_date: date | None = None
+    blood_type: str | None = Field(default=None, examples=["A Rh+"])
+    allergies: list[str] = []
+    conditions: list[str] = []
+    medicines: list[str] = Field(default=[], examples=[["Coraspin", "warfarin"]])
+    emergency_contacts: list[Contact] = []
+    notes: str | None = None
+
+
+def _card(request):
+    return emergency_card(
+        request.name, request.birth_date.isoformat() if request.birth_date else None, request.blood_type,
+        request.allergies, request.conditions, request.medicines,
+        [c.model_dump() for c in request.emergency_contacts], request.notes)
+
+
+@app.post("/emergency-card")
+def emergency_card_json(request: EmergencyCardRequest):
+    """The emergency card's content, with `critical_warnings` for paramedics
+    (blood thinners, insulin, steroids, ...) and the emergency number 112."""
+    return _card(request)
+
+
+@app.post("/emergency-card/pdf", response_class=Response,
+          responses={200: {"content": {"application/pdf": {}}, "description": "The PDF file"}})
+def emergency_card_file(request: EmergencyCardRequest):
+    """The emergency card as an A6 PDF to print and carry."""
+    return Response(emergency_card_pdf(_card(request)), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="emergency-card.pdf"'})
