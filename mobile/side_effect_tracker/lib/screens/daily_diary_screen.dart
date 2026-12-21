@@ -7,6 +7,7 @@ import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
+import 'package:side_effect_tracker/widgets/empty_state.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/mood_picker.dart';
 
@@ -203,7 +204,14 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
       return const [Center(child: CircularProgressIndicator())];
     }
     if (_entries.isEmpty) {
-      return const [Center(child: Text('No notes yet.'))];
+      return const [
+        EmptyState(
+          icon: Icons.edit_note,
+          title: 'No notes yet.',
+          message: 'Write how you feel above. Short is fine: '
+              'the app checks it for you.',
+        ),
+      ];
     }
     return [
       for (final entry in _entries)

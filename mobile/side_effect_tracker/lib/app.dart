@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/logic/app_events.dart';
+import 'package:side_effect_tracker/logic/app_lock.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/screens/home_shell.dart';
+import 'package:side_effect_tracker/screens/lock_screen.dart';
 import 'package:side_effect_tracker/screens/onboarding_screen.dart';
 
 /// Uygulamanın kök widget'ı: SideTrace başlığı, açık/koyu tema, yazı boyutu,
@@ -25,7 +27,8 @@ class SideEffectTrackerApp extends StatefulWidget {
   State<SideEffectTrackerApp> createState() => _SideEffectTrackerAppState();
 }
 
-class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
+class _SideEffectTrackerAppState extends State<SideEffectTrackerApp>
+    with WidgetsBindingObserver {
   /// SideTrace brand colour (blue-green).
   static const Color _brand = Color(0xFF0B7A75);
 
@@ -33,7 +36,24 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
   void initState() {
     super.initState();
     appSettings.load(); // Kayıtlı tema ve yazı boyutunu oku.
-    if (widget.requireOnboarding) appProfile.load(); // Karşılama yapıldı mı?
+    if (widget.requireOnboarding) {
+      appProfile.load(); // Karşılama yapıldı mı?
+      appLock.load(); // Parmak izi kilidi açık mı?
+      WidgetsBinding.instance.addObserver(this);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The app goes to the background and comes back: the lock asks again after a while.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) appLock.onPaused(DateTime.now());
+    if (state == AppLifecycleState.resumed) appLock.onResumed(DateTime.now());
   }
 
   ThemeData _theme(Brightness brightness) => ThemeData(
@@ -48,10 +68,11 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
   Widget _home() {
     if (!widget.requireOnboarding) return HomeShell(api: widget.api);
     // The real app opens on Home (tests use the Medicines tab).
-    if (!appProfile.loaded) {
+    if (!appProfile.loaded || !appLock.loaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!appProfile.onboardingDone) return const OnboardingScreen();
+    if (appLock.isLocked) return const LockScreen();
     return HomeShell(api: widget.api, initialTab: tabHome);
   }
 
@@ -59,7 +80,7 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
   Widget build(BuildContext context) {
     // Ayar değişince sadece MaterialApp yeniden çizilir; ekranların durumu korunur.
     return ListenableBuilder(
-      listenable: Listenable.merge([appSettings, appProfile]),
+      listenable: Listenable.merge([appSettings, appProfile, appLock]),
       builder: (context, _) => MaterialApp(
         title: 'SideTrace',
         debugShowCheckedModeBanner: false,

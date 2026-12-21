@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:side_effect_tracker/data/user_data.dart';
+import 'package:side_effect_tracker/logic/app_lock.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
+import 'package:side_effect_tracker/logic/reminders.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/screens/profile_screen.dart';
 
@@ -44,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([appSettings, appProfile]),
+      listenable: Listenable.merge([appSettings, appProfile, appLock, appReminders]),
       builder: (context, _) {
         return Scaffold(
           appBar: AppBar(title: const Text('Settings')),
@@ -127,6 +129,22 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _confirmDelete(context),
               ),
               const Divider(height: 32),
+              Text('Security', style: textTheme.titleMedium),
+              SwitchListTile(
+                key: const Key('appLockSwitch'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Lock the app'),
+                subtitle: const Text(
+                  'Ask for your fingerprint or screen lock when the app opens.',
+                ),
+                value: appLock.enabled,
+                onChanged: (on) => _changeLock(context, on),
+              ),
+              const Divider(height: 32),
+              Text('Reminders', style: textTheme.titleMedium),
+              for (final reminder in appReminders.all)
+                _ReminderTile(reminder: reminder),
+              const Divider(height: 32),
               Text('About', style: textTheme.titleMedium),
               const SizedBox(height: 8),
               const Text(
@@ -197,4 +215,67 @@ Future<void> _confirmDelete(BuildContext context) async {
   // Close Settings first; then the app returns to the welcome screens by itself.
   Navigator.of(context).popUntil((route) => route.isFirst);
   await UserData.deleteAll();
+}
+
+/// Turns the app lock on (after one successful check) or off.
+Future<void> _changeLock(BuildContext context, bool on) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (!on) {
+    await appLock.disable();
+    return;
+  }
+  final problem = await appLock.enable();
+  if (problem != null) messenger.showSnackBar(SnackBar(content: Text(problem)));
+}
+
+/// One reminder row: a switch with the time under it (tap the time to change it).
+class _ReminderTile extends StatelessWidget {
+  const _ReminderTile({required this.reminder});
+
+  final Reminder reminder;
+
+  Future<void> _toggle(BuildContext context, bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await appReminders.setEnabled(reminder, on);
+    if (!ok) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Notifications are not allowed for SideTrace on this phone.'),
+      ));
+    }
+  }
+
+  Future<void> _pickTime(BuildContext context) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: reminder.hourValue,
+        minute: reminder.minuteValue,
+      ),
+    );
+    if (picked != null) {
+      await appReminders.setTime(reminder, picked.hour, picked.minute);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      key: Key('${reminder.key}ReminderSwitch'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(reminder.title),
+      subtitle: InkWell(
+        key: Key('${reminder.key}ReminderTime'),
+        onTap: () => _pickTime(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+            'Every day at ${reminder.timeText} (tap to change)',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
+      ),
+      value: reminder.enabled,
+      onChanged: (on) => _toggle(context, on),
+    );
+  }
 }

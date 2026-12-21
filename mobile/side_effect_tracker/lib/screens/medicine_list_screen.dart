@@ -6,6 +6,7 @@ import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
+import 'package:side_effect_tracker/widgets/empty_state.dart';
 import 'package:side_effect_tracker/widgets/medicine_photo_button.dart';
 
 /// Screen to enter, add and delete medicines.
@@ -252,7 +253,12 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
             ),
           Expanded(
             child: medicines.isEmpty
-                ? const Center(child: Text('No medicines yet. Add one above.'))
+                ? const EmptyState(
+                    icon: Icons.medication_outlined,
+                    title: 'No medicines yet',
+                    message: 'Type a medicine name above, or take a photo '
+                        'of the box. Add one to get started.',
+                  )
                 : ListView.builder(
                     itemCount: medicines.length,
                     itemBuilder: (context, index) {

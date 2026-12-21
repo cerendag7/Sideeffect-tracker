@@ -12,6 +12,7 @@ import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/risk_style.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
+import 'package:side_effect_tracker/widgets/empty_state.dart';
 import 'package:side_effect_tracker/widgets/mood_picker.dart';
 import 'package:side_effect_tracker/widgets/water_tracker.dart';
 
@@ -119,10 +120,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           _HomeCard(
             title: 'Water',
+            order: 1,
             child: const WaterTracker(),
           ),
           _HomeCard(
             title: 'Today',
+            order: 2,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -189,13 +192,23 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HomeCard extends StatelessWidget {
-  const _HomeCard({required this.title, required this.child});
+  const _HomeCard({required this.title, required this.child, this.order = 0});
 
   final String title;
   final Widget child;
 
+  /// 0, 1, 2...: the cards appear one after the other.
+  final int order;
+
   @override
   Widget build(BuildContext context) {
+    return FadeSlideIn(
+      delay: Duration(milliseconds: 120 * order),
+      child: _card(context),
+    );
+  }
+
+  Widget _card(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(

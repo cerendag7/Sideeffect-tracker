@@ -58,10 +58,15 @@ class _WaterTrackerState extends State<WaterTracker> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 6),
-              LinearProgressIndicator(
-                value: (_glasses / goal).clamp(0.0, 1.0),
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
+              // The bar slides to the new value instead of jumping.
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: (_glasses / goal).clamp(0.0, 1.0)),
+                duration: const Duration(milliseconds: 300),
+                builder: (context, value, _) => LinearProgressIndicator(
+                  value: value,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
             ],
           ),

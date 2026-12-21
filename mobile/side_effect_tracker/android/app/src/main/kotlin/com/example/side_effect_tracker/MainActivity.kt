@@ -4,11 +4,12 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity (not FlutterActivity): the fingerprint dialog (local_auth) needs it.
+class MainActivity : FlutterFragmentActivity() {
     /** The "listen" call that waits for an answer; at most one at a time. */
     private var pendingSpeech: MethodChannel.Result? = null
 
@@ -32,7 +33,7 @@ class MainActivity : FlutterActivity() {
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "How do you feel today?")
         pendingSpeech = result
         try {
-            @Suppress("DEPRECATION") // FlutterActivity does not support the newer Activity Result API.
+            @Suppress("DEPRECATION") // The activity does not support the newer Activity Result API.
             startActivityForResult(intent, SPEECH_REQUEST)
         } catch (e: ActivityNotFoundException) {
             pendingSpeech = null

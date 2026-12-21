@@ -7,7 +7,9 @@ import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/data/mood_storage.dart';
 import 'package:side_effect_tracker/data/water_storage.dart';
+import 'package:side_effect_tracker/logic/app_lock.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
+import 'package:side_effect_tracker/logic/reminders.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 
 /// "Download my data" and "Delete all my data": everything the app keeps is on the phone.
@@ -45,6 +47,11 @@ class UserData {
         'theme': appSettings.themeMode.name,
         'textScale': appSettings.textScale,
         'checkNotesAutomatically': appSettings.autoCheck,
+        'appLock': appLock.enabled,
+        'reminders': {
+          for (final r in appReminders.all)
+            r.key: r.enabled ? r.timeText : 'off',
+        },
       },
     };
     return const JsonEncoder.withIndent('  ').convert(data);
@@ -64,6 +71,8 @@ class UserData {
     await prefs.clear();
     appSettings.resetInMemory();
     appProfile.resetInMemory();
+    appLock.resetInMemory();
+    await appReminders.resetAndCancel();
     AiConsentStorage.changes.value++; // Open screens read the permission again.
   }
 }
