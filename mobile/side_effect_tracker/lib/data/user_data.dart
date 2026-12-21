@@ -29,6 +29,11 @@ class UserData {
         'name': appProfile.name,
         'ageGroup': appProfile.ageGroup,
         'allergies': appProfile.allergies,
+        'conditions': appProfile.conditions,
+        'emergencyContact': {
+          'name': appProfile.contactName,
+          'phone': appProfile.contactPhone,
+        },
       },
       'medicines': prefs.getStringList(MedicineStorage.storageKey) ?? <String>[],
       'diaryNotes': readList(DiaryStorage.storageKey),

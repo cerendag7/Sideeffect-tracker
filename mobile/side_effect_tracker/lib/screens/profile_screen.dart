@@ -14,12 +14,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       TextEditingController(text: appProfile.name);
   late final TextEditingController _allergies =
       TextEditingController(text: appProfile.allergies);
+  late final TextEditingController _conditions =
+      TextEditingController(text: appProfile.conditions);
+  late final TextEditingController _contactName =
+      TextEditingController(text: appProfile.contactName);
+  late final TextEditingController _contactPhone =
+      TextEditingController(text: appProfile.contactPhone);
   late String _ageGroup = appProfile.ageGroup;
 
   @override
   void dispose() {
     _name.dispose();
     _allergies.dispose();
+    _conditions.dispose();
+    _contactName.dispose();
+    _contactPhone.dispose();
     super.dispose();
   }
 
@@ -29,6 +38,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       name: _name.text,
       ageGroup: _ageGroup,
       allergies: _allergies.text,
+      conditions: _conditions.text,
+      contactName: _contactName.text,
+      contactPhone: _contactPhone.text,
     );
     messenger.showSnackBar(const SnackBar(content: Text('Profile saved.')));
   }
@@ -76,6 +88,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
             maxLines: 3,
             decoration: const InputDecoration(
               labelText: 'Allergies (for example penicillin)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('profileConditions'),
+            controller: _conditions,
+            minLines: 1,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Health conditions (for example asthma, pregnant)',
+              helperText: 'Used by the Safety check. Separate with commas.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text('Emergency contact', style: textTheme.titleMedium),
+          const SizedBox(height: 4),
+          const Text(
+            'Someone to tell if the app finds a serious symptom. The app only '
+            'opens your message app; you press send.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('contactName'),
+            controller: _contactName,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Contact name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('contactPhone'),
+            controller: _contactPhone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'Contact phone number',
               border: OutlineInputBorder(),
             ),
           ),

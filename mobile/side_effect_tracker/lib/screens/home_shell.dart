@@ -34,7 +34,7 @@ class _HomeShellState extends State<HomeShell> {
   // IndexedStack keeps all screens alive: added medicines and
   // typed text are not lost when the tab changes.
   late final List<Widget> _screens = [
-    HomeScreen(refresh: _homeOpened),
+    HomeScreen(refresh: _homeOpened, api: _api),
     MedicineListScreen(api: _api),
     const DailyDiaryScreen(),
     SideEffectReportScreen(api: _api),

@@ -11,12 +11,18 @@ class UserProfile extends ChangeNotifier {
   static const String nameKey = 'profile_name';
   static const String ageKey = 'profile_age_group';
   static const String allergiesKey = 'profile_allergies';
+  static const String conditionsKey = 'profile_conditions';
+  static const String contactNameKey = 'profile_contact_name';
+  static const String contactPhoneKey = 'profile_contact_phone';
 
   bool _loaded = false;
   bool _onboardingDone = false;
   String _name = '';
   String _ageGroup = '';
   String _allergies = '';
+  String _conditions = '';
+  String _contactName = '';
+  String _contactPhone = '';
 
   /// false until the saved values are read (the app shows a short splash).
   bool get loaded => _loaded;
@@ -24,6 +30,23 @@ class UserProfile extends ChangeNotifier {
   String get name => _name;
   String get ageGroup => _ageGroup;
   String get allergies => _allergies;
+
+  /// Health conditions as typed ("asthma, pregnant"); sent to /safety.
+  String get conditions => _conditions;
+
+  /// The person to tell in an emergency (optional).
+  String get contactName => _contactName;
+  String get contactPhone => _contactPhone;
+
+  /// Allergies as a list ("penicillin, aspirin" -> two items).
+  List<String> get allergyList => splitList(_allergies);
+  List<String> get conditionList => splitList(_conditions);
+
+  /// Splits text at commas, semicolons and new lines; empty parts are dropped.
+  static List<String> splitList(String text) => [
+        for (final part in text.split(RegExp(r'[,;\n]')))
+          if (part.trim().isNotEmpty) part.trim(),
+      ];
 
   /// Under 18: the AI (Gemini) permission stays off.
   bool get isMinor => _ageGroup == ageGroups.first;
@@ -35,6 +58,9 @@ class UserProfile extends ChangeNotifier {
       _name = prefs.getString(nameKey) ?? '';
       _ageGroup = prefs.getString(ageKey) ?? '';
       _allergies = prefs.getString(allergiesKey) ?? '';
+      _conditions = prefs.getString(conditionsKey) ?? '';
+      _contactName = prefs.getString(contactNameKey) ?? '';
+      _contactPhone = prefs.getString(contactPhoneKey) ?? '';
     } catch (_) {
       // Keep the defaults: the welcome screens will show.
     }
@@ -46,16 +72,26 @@ class UserProfile extends ChangeNotifier {
     required String name,
     required String ageGroup,
     required String allergies,
+    // null = keep the saved value (older callers do not know these fields).
+    String? conditions,
+    String? contactName,
+    String? contactPhone,
   }) async {
     _name = name.trim();
     _ageGroup = ageGroup;
     _allergies = allergies.trim();
+    _conditions = conditions?.trim() ?? _conditions;
+    _contactName = contactName?.trim() ?? _contactName;
+    _contactPhone = contactPhone?.trim() ?? _contactPhone;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(nameKey, _name);
       await prefs.setString(ageKey, _ageGroup);
       await prefs.setString(allergiesKey, _allergies);
+      await prefs.setString(conditionsKey, _conditions);
+      await prefs.setString(contactNameKey, _contactName);
+      await prefs.setString(contactPhoneKey, _contactPhone);
     } catch (_) {
       // The profile still works until the app closes.
     }
@@ -76,6 +112,9 @@ class UserProfile extends ChangeNotifier {
     _name = '';
     _ageGroup = '';
     _allergies = '';
+    _conditions = '';
+    _contactName = '';
+    _contactPhone = '';
     _loaded = true;
     notifyListeners();
   }

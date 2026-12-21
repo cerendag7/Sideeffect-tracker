@@ -7,6 +7,7 @@ import 'package:side_effect_tracker/config/api_config.dart';
 import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
+import 'package:side_effect_tracker/models/safety_models.dart';
 
 /// The only class that talks to the backend. Screens know nothing about HTTP;
 /// they call its methods and get errors as an ApiException.
@@ -104,6 +105,25 @@ class ApiClient {
       for (final item in items)
         PhotoMedicine.fromJson(item as Map<String, dynamic>),
     ];
+  }
+
+  /// Interaction, double medicine, allergy and disease warnings (POST /safety).
+  /// Only medicine, allergy and condition names are sent: no notes, no name.
+  Future<SafetyReport> safety({
+    required List<String> medicines,
+    List<String> allergies = const [],
+    List<String> conditions = const [],
+  }) async {
+    final response = await _post(
+      '/safety',
+      {
+        'medicines': medicines,
+        'allergies': allergies,
+        'conditions': conditions,
+      },
+      const Duration(seconds: 90), // New drugs: openFDA labels take a few seconds.
+    );
+    return SafetyReport.fromJson(_decode(response));
   }
 
   Future<http.Response> _post(

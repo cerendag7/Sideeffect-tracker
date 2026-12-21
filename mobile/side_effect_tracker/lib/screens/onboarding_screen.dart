@@ -18,11 +18,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _saving = false;
   final TextEditingController _name = TextEditingController();
   final TextEditingController _allergies = TextEditingController();
+  final TextEditingController _contactName = TextEditingController();
+  final TextEditingController _contactPhone = TextEditingController();
 
   @override
   void dispose() {
     _name.dispose();
     _allergies.dispose();
+    _contactName.dispose();
+    _contactPhone.dispose();
     super.dispose();
   }
 
@@ -32,6 +36,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       name: _name.text,
       ageGroup: _ageGroup,
       allergies: _allergies.text,
+      contactName: _contactName.text,
+      contactPhone: _contactPhone.text,
     );
     // Under 18: AI stays off ("allow it only if you are 18 or older").
     if (_ageGroup == ageGroups.first) await AiConsentStorage().save(false);
@@ -166,6 +172,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Allergies (for example penicillin)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text('Emergency contact', style: textTheme.titleMedium),
+        const SizedBox(height: 4),
+        const Text('Someone to tell if the app finds a serious symptom.'),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('contactName'),
+          controller: _contactName,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Contact name',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('contactPhone'),
+          controller: _contactPhone,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'Contact phone number',
             border: OutlineInputBorder(),
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/check_history_storage.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
@@ -7,6 +8,7 @@ import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/models/check_record.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
+import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/risk_style.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
@@ -19,7 +21,11 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.refresh,
     this.now = DateTime.now,
+    this.api,
   });
+
+  /// Needed for the Safety check button; without it the button is hidden.
+  final ApiClient? api;
 
   /// Fires each time the Home tab is opened: notes or results may have changed.
   final Listenable refresh;
@@ -157,6 +163,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.assignment_outlined),
                 label: const Text('Open my report'),
               ),
+              if (widget.api != null)
+                OutlinedButton.icon(
+                  key: const Key('homeOpenSafety'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => SafetyScreen(api: widget.api!),
+                    ),
+                  ),
+                  icon: const Icon(Icons.health_and_safety_outlined),
+                  label: const Text('Safety check'),
+                ),
             ],
           ),
           const SizedBox(height: 16),

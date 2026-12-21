@@ -23,6 +23,10 @@ void main() {
 
   testWidgets('First start: the disclaimer must be accepted, then the app opens',
       (tester) async {
+    // The profile step is longer now (emergency contact): use a tall test screen.
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       SideEffectTrackerApp(api: FakeApiClient(), requireOnboarding: true),
     );

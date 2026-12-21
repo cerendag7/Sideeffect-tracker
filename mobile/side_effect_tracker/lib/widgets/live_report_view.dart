@@ -19,6 +19,7 @@ import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/highlighted_note.dart';
 import 'package:side_effect_tracker/widgets/risk_indicator.dart';
 import 'package:side_effect_tracker/widgets/serious_tag.dart';
+import 'package:side_effect_tracker/widgets/tell_contact_button.dart';
 import 'package:side_effect_tracker/widgets/why_this_alert.dart';
 
 /// The real report: saved medicines + the latest diary note go to the backend (POST /report),
@@ -152,9 +153,9 @@ class _LiveReportViewState extends State<LiveReportView> {
         if (report == null && _localFlags.isNotEmpty) ...[
           const SizedBox(height: 16),
           const RiskIndicator(level: RiskLevel.high),
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: CallEmergencyButton(),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _HelpButtons(symptoms: [for (final f in _localFlags) f.flag]),
           ),
           _LocalRedFlags(hits: _localFlags),
         ],
@@ -223,9 +224,13 @@ class _ReportResult extends StatelessWidget {
           incomplete: report.unknownMedicines.isNotEmpty,
         ),
         if (risk == RiskLevel.high)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: CallEmergencyButton(),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _HelpButtons(symptoms: [
+              for (final flag in missedFlags) flag.flag,
+              for (final r in report.results)
+                if (alertForResult(r).level == AlertLevel.urgent) r.symptom,
+            ]),
           ),
         Card(
           child: Padding(
@@ -394,6 +399,25 @@ class _LocalRedFlags extends StatelessWidget {
           ),
           WhyThisAlert(words: words, reason: redFlagReason(flag)),
         ],
+      ],
+    );
+  }
+}
+
+/// The two help buttons under a high-risk result: call 112 and tell my contact.
+class _HelpButtons extends StatelessWidget {
+  const _HelpButtons({required this.symptoms});
+
+  final List<String> symptoms;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        const CallEmergencyButton(),
+        TellContactButton(symptoms: symptoms.toSet().toList()),
       ],
     );
   }

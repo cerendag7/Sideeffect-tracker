@@ -3,6 +3,7 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/medicine_photo_button.dart';
@@ -157,7 +158,21 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Medicine List'),
-        actions: const [EmergencyButton(), SettingsButton()],
+        actions: [
+          IconButton(
+            key: const Key('openSafetyButton'),
+            tooltip: 'Safety check',
+            icon: const Icon(Icons.health_and_safety_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => SafetyScreen(api: widget.api),
+              ),
+            ),
+          ),
+          const EmergencyButton(),
+          const SettingsButton(),
+        ],
       ),
       body: Column(
         children: [
