@@ -14,9 +14,11 @@ import 'package:side_effect_tracker/models/check_record.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
+import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
 import 'package:side_effect_tracker/utils/risk_style.dart';
 import 'package:side_effect_tracker/widgets/ai_consent.dart';
+import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/week_charts.dart';
 
 /// Weekly summary, charts and timeline. Data: checked notes.
@@ -158,7 +160,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Your week'),
-        actions: const [HelpButton()],
+        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

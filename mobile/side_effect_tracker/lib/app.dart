@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
+import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/screens/home_shell.dart';
+import 'package:side_effect_tracker/screens/onboarding_screen.dart';
 
-/// Uygulamanın kök widget'ı: SideTrace başlığı, açık/koyu tema, yazı boyutu ve ana iskelet.
+/// Uygulamanın kök widget'ı: SideTrace başlığı, açık/koyu tema, yazı boyutu,
+/// ilk açılış (karşılama + uyarı) ve ana iskelet.
 class SideEffectTrackerApp extends StatefulWidget {
-  const SideEffectTrackerApp({super.key, this.api});
+  const SideEffectTrackerApp({
+    super.key,
+    this.api,
+    this.requireOnboarding = false,
+  });
 
   /// Testte sahte backend verilir; boşsa gerçek backend'e bağlanır.
   final ApiClient? api;
+
+  /// true: ilk açılışta karşılama ve uyarı ekranı gösterilir (main.dart bunu açar).
+  final bool requireOnboarding;
 
   @override
   State<SideEffectTrackerApp> createState() => _SideEffectTrackerAppState();
@@ -22,6 +32,7 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
   void initState() {
     super.initState();
     appSettings.load(); // Kayıtlı tema ve yazı boyutunu oku.
+    if (widget.requireOnboarding) appProfile.load(); // Karşılama yapıldı mı?
   }
 
   ThemeData _theme(Brightness brightness) => ThemeData(
@@ -32,11 +43,21 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
         ),
       );
 
+  /// Which screen opens: nothing yet (loading), the welcome screens, or the main app.
+  Widget _home() {
+    if (!widget.requireOnboarding) return HomeShell(api: widget.api);
+    if (!appProfile.loaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!appProfile.onboardingDone) return const OnboardingScreen();
+    return HomeShell(api: widget.api);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Ayar değişince sadece MaterialApp yeniden çizilir; ekranların durumu korunur.
     return ListenableBuilder(
-      listenable: appSettings,
+      listenable: Listenable.merge([appSettings, appProfile]),
       builder: (context, _) => MaterialApp(
         title: 'SideTrace',
         debugShowCheckedModeBanner: false,
@@ -53,7 +74,7 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
             child: child ?? const SizedBox.shrink(),
           );
         },
-        home: HomeShell(api: widget.api),
+        home: _home(),
       ),
     );
   }

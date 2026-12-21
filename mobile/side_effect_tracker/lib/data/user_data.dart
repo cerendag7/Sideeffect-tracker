@@ -1,0 +1,60 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:side_effect_tracker/data/ai_consent_storage.dart';
+import 'package:side_effect_tracker/data/check_history_storage.dart';
+import 'package:side_effect_tracker/data/diary_storage.dart';
+import 'package:side_effect_tracker/data/medicine_storage.dart';
+import 'package:side_effect_tracker/logic/app_settings.dart';
+import 'package:side_effect_tracker/logic/user_profile.dart';
+
+/// "Download my data" and "Delete all my data": everything the app keeps is on the phone.
+class UserData {
+  /// All saved data as readable JSON text (the user can copy it).
+  static Future<String> exportJson() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // Notes and results are saved as JSON text; turn them back into objects.
+    List<dynamic> readList(String key) => [
+          for (final raw in prefs.getStringList(key) ?? const <String>[])
+            _decodeOrKeep(raw),
+        ];
+
+    final data = <String, dynamic>{
+      'app': 'SideTrace',
+      'exportedAt': DateTime.now().toIso8601String(),
+      'profile': {
+        'name': appProfile.name,
+        'ageGroup': appProfile.ageGroup,
+        'allergies': appProfile.allergies,
+      },
+      'medicines': prefs.getStringList(MedicineStorage.storageKey) ?? <String>[],
+      'diaryNotes': readList(DiaryStorage.storageKey),
+      'checkResults': readList(CheckHistoryStorage.storageKey),
+      'aiAllowed': prefs.getBool(AiConsentStorage.storageKey),
+      'settings': {
+        'theme': appSettings.themeMode.name,
+        'textScale': appSettings.textScale,
+        'checkNotesAutomatically': appSettings.autoCheck,
+      },
+    };
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
+
+  static dynamic _decodeOrKeep(String raw) {
+    try {
+      return jsonDecode(raw);
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  /// Removes everything the app saved. The app goes back to the welcome screens.
+  static Future<void> deleteAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    appSettings.resetInMemory();
+    appProfile.resetInMemory();
+    AiConsentStorage.changes.value++; // Open screens read the permission again.
+  }
+}

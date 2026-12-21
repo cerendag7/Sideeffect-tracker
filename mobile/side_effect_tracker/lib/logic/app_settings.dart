@@ -34,6 +34,14 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
+  /// After "Delete all my data": back to the defaults (storage is cleared elsewhere).
+  void resetInMemory() {
+    _themeMode = ThemeMode.system;
+    _textScale = 1.0;
+    _autoCheck = true;
+    notifyListeners();
+  }
+
   Future<void> setThemeMode(ThemeMode mode) async {
     _themeMode = mode;
     notifyListeners();
