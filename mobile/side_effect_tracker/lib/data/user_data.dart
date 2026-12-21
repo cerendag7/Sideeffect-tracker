@@ -6,6 +6,7 @@ import 'package:side_effect_tracker/data/check_history_storage.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/data/mood_storage.dart';
+import 'package:side_effect_tracker/data/stock_storage.dart';
 import 'package:side_effect_tracker/data/water_storage.dart';
 import 'package:side_effect_tracker/logic/app_lock.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
@@ -32,6 +33,7 @@ class UserData {
         'ageGroup': appProfile.ageGroup,
         'allergies': appProfile.allergies,
         'conditions': appProfile.conditions,
+        'bloodType': appProfile.bloodType,
         'emergencyContact': {
           'name': appProfile.contactName,
           'phone': appProfile.contactPhone,
@@ -40,6 +42,7 @@ class UserData {
       'medicines': prefs.getStringList(MedicineStorage.storageKey) ?? <String>[],
       'diaryNotes': readList(DiaryStorage.storageKey),
       'checkResults': readList(CheckHistoryStorage.storageKey),
+      'stock': _decodeOrKeep(prefs.getString(StockStorage.storageKey) ?? '{}'),
       'moodLog': _decodeOrKeep(prefs.getString(MoodStorage.storageKey) ?? '{}'),
       'waterLog': _decodeOrKeep(prefs.getString(WaterStorage.storageKey) ?? '{}'),
       'aiAllowed': prefs.getBool(AiConsentStorage.storageKey),

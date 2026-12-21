@@ -16,6 +16,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       TextEditingController(text: appProfile.allergies);
   late final TextEditingController _conditions =
       TextEditingController(text: appProfile.conditions);
+  late final TextEditingController _bloodType =
+      TextEditingController(text: appProfile.bloodType);
   late final TextEditingController _contactName =
       TextEditingController(text: appProfile.contactName);
   late final TextEditingController _contactPhone =
@@ -27,6 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _name.dispose();
     _allergies.dispose();
     _conditions.dispose();
+    _bloodType.dispose();
     _contactName.dispose();
     _contactPhone.dispose();
     super.dispose();
@@ -39,6 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ageGroup: _ageGroup,
       allergies: _allergies.text,
       conditions: _conditions.text,
+      bloodType: _bloodType.text,
       contactName: _contactName.text,
       contactPhone: _contactPhone.text,
     );
@@ -100,6 +104,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             decoration: const InputDecoration(
               labelText: 'Health conditions (for example asthma, pregnant)',
               helperText: 'Used by the Safety check. Separate with commas.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('profileBloodType'),
+            controller: _bloodType,
+            decoration: const InputDecoration(
+              labelText: 'Blood type (for the emergency card)',
+              helperText: 'For example A Rh+',
               border: OutlineInputBorder(),
             ),
           ),

@@ -8,6 +8,7 @@ import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/models/check_record.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
+import 'package:side_effect_tracker/screens/reports_screen.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/risk_style.dart';
@@ -166,6 +167,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.assignment_outlined),
                 label: const Text('Open my report'),
               ),
+              if (widget.api != null)
+                OutlinedButton.icon(
+                  key: const Key('homeOpenReports'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReportsScreen(api: widget.api!),
+                    ),
+                  ),
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('Reports & tools'),
+                ),
               if (widget.api != null)
                 OutlinedButton.icon(
                   key: const Key('homeOpenSafety'),

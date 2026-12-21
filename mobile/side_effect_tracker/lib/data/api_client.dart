@@ -8,6 +8,7 @@ import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
 import 'package:side_effect_tracker/models/safety_models.dart';
+import 'package:side_effect_tracker/models/stock_models.dart';
 
 /// The only class that talks to the backend. Screens know nothing about HTTP;
 /// they call its methods and get errors as an ApiException.
@@ -126,6 +127,28 @@ class ApiClient {
     return SafetyReport.fromJson(_decode(response));
   }
 
+  /// Days left, refill reminder and expiry for each box (POST /stock). The server only calculates.
+  Future<List<StockResult>> stock(List<StockItemInput> items) async {
+    final response = await _post(
+      '/stock',
+      {'items': [for (final item in items) item.toJson()]},
+      const Duration(seconds: 30),
+    );
+    return [
+      for (final json in _decodeList(response))
+        StockResult.fromJson(json as Map<String, dynamic>),
+    ];
+  }
+
+  /// The PDF for the doctor (POST /report/pdf). The server stores nothing.
+  Future<Uint8List> doctorReportPdf(Map<String, dynamic> body) async =>
+      (await _post('/report/pdf', body, const Duration(seconds: 90))).bodyBytes;
+
+  /// The emergency card as a PDF (POST /emergency-card/pdf).
+  Future<Uint8List> emergencyCardPdf(Map<String, dynamic> body) async =>
+      (await _post('/emergency-card/pdf', body, const Duration(seconds: 90)))
+          .bodyBytes;
+
   Future<http.Response> _post(
       String path, Map<String, dynamic> body, Duration timeout) async {
     final response = await _send(
@@ -161,6 +184,14 @@ class ApiClient {
     try {
       // bodyBytes + utf8: keeps special characters intact.
       return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    } catch (_) {
+      throw const ApiException('Unexpected answer from the server.');
+    }
+  }
+
+  List<dynamic> _decodeList(http.Response response) {
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
     } catch (_) {
       throw const ApiException('Unexpected answer from the server.');
     }

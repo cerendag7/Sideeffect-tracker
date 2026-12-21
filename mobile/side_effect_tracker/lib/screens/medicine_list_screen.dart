@@ -4,6 +4,7 @@ import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
+import 'package:side_effect_tracker/screens/stock_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/empty_state.dart';
@@ -160,6 +161,17 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       appBar: AppBar(
         title: const Text('Medicine List'),
         actions: [
+          IconButton(
+            key: const Key('openStockButton'),
+            tooltip: 'Medicine stock',
+            icon: const Icon(Icons.inventory_2_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => StockScreen(api: widget.api),
+              ),
+            ),
+          ),
           IconButton(
             key: const Key('openSafetyButton'),
             tooltip: 'Safety check',
