@@ -49,8 +49,8 @@ void main() {
     await tester.tap(find.byKey(const Key('onboardingStart')));
     await tester.pumpAndSettle();
 
-    // The main screens are open now (Medicines tab).
-    expect(find.text('Medicine List'), findsOneWidget);
+    // The main screens are open now (Home tab).
+    expect(find.byKey(const Key('waterAdd')), findsOneWidget);
     expect(appProfile.onboardingDone, isTrue);
     expect(appProfile.name, 'Arif');
     expect(appProfile.ageGroup, '18-40');
@@ -67,7 +67,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome to SideTrace'), findsNothing);
-    expect(find.text('Medicine List'), findsOneWidget);
+    expect(find.byKey(const Key('waterAdd')), findsOneWidget);
   });
 
   test('Download my data: medicines, notes and profile are in the text',

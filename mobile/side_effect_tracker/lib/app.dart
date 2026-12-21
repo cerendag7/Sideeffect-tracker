@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
+import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/screens/home_shell.dart';
@@ -46,11 +47,12 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp> {
   /// Which screen opens: nothing yet (loading), the welcome screens, or the main app.
   Widget _home() {
     if (!widget.requireOnboarding) return HomeShell(api: widget.api);
+    // The real app opens on Home (tests use the Medicines tab).
     if (!appProfile.loaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!appProfile.onboardingDone) return const OnboardingScreen();
-    return HomeShell(api: widget.api);
+    return HomeShell(api: widget.api, initialTab: tabHome);
   }
 
   @override

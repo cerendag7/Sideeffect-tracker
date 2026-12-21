@@ -5,6 +5,8 @@ import 'package:side_effect_tracker/data/ai_consent_storage.dart';
 import 'package:side_effect_tracker/data/check_history_storage.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
+import 'package:side_effect_tracker/data/mood_storage.dart';
+import 'package:side_effect_tracker/data/water_storage.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 
@@ -31,6 +33,8 @@ class UserData {
       'medicines': prefs.getStringList(MedicineStorage.storageKey) ?? <String>[],
       'diaryNotes': readList(DiaryStorage.storageKey),
       'checkResults': readList(CheckHistoryStorage.storageKey),
+      'moodLog': _decodeOrKeep(prefs.getString(MoodStorage.storageKey) ?? '{}'),
+      'waterLog': _decodeOrKeep(prefs.getString(WaterStorage.storageKey) ?? '{}'),
       'aiAllowed': prefs.getBool(AiConsentStorage.storageKey),
       'settings': {
         'theme': appSettings.themeMode.name,

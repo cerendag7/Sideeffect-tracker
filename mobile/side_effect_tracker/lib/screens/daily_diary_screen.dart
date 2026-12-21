@@ -8,6 +8,7 @@ import 'package:side_effect_tracker/screens/help_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
+import 'package:side_effect_tracker/widgets/mood_picker.dart';
 
 /// Screen to write a short note, save it with date and time, and list past notes.
 class DailyDiaryScreen extends StatefulWidget {
@@ -70,6 +71,28 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
     }
   }
 
+  /// Quick symptom buttons: each adds a short sentence to the note (the user can still edit it).
+  static const List<(String, String)> _quickPhrases = [
+    ('🤕 Headache', 'I have a headache.'),
+    ('🤢 Nausea', 'I feel nauseous.'),
+    ('😵 Dizziness', 'I feel dizzy.'),
+    ('😴 Tiredness', 'I feel very tired.'),
+    ('🤒 Stomach pain', 'My stomach hurts.'),
+    ('🔴 Skin rash', 'I have a skin rash.'),
+  ];
+
+  void _addPhrase(String phrase) {
+    final typed = _controller.text.trim();
+    final text = typed.isEmpty ? phrase : '$typed $phrase';
+    if (text.characters.length > _maxLength) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('The note is too long for another sentence.')));
+      return;
+    }
+    _controller.text = text;
+    _controller.selection = TextSelection.collapsed(offset: text.length);
+  }
+
   Future<void> _saveNote() async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
@@ -95,7 +118,7 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
       content: const Text('Note saved. Checking it now...'),
       action: SnackBarAction(
         label: 'See report',
-        onPressed: () => openTabRequest.value = 2, // 2 = Report tab
+        onPressed: () => openTabRequest.value = tabReport,
       ),
     ));
   }
@@ -119,6 +142,25 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text('Mood', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          const MoodPicker(),
+          const SizedBox(height: 16),
+          Text('Tap to add to your note',
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (label, phrase) in _quickPhrases)
+                ActionChip(
+                  label: Text(label),
+                  onPressed: () => _addPhrase(phrase),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
           TextField(
             key: const Key('diaryInput'),
             controller: _controller,

@@ -77,7 +77,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Slept badly'), findsOneWidget);
 
-    // Sil -> listeden kaybolur.
+    // Sil -> listeden kaybolur. (Ekran mood ve hızlı butonlarla uzadı:
+    // silme simgesi önce görünür alana kaydırılır.)
+    await tester.ensureVisible(find.byTooltip('Delete note'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete note'));
     await tester.pumpAndSettle();
     expect(find.text('Slept badly'), findsNothing);
