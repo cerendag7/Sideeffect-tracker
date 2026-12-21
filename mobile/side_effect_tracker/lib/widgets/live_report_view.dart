@@ -3,6 +3,7 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/alert_reason.dart';
+import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
 import 'package:side_effect_tracker/logic/note_checker.dart';
 import 'package:side_effect_tracker/logic/red_flag_matcher.dart';
@@ -13,9 +14,11 @@ import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
 import 'package:side_effect_tracker/widgets/ai_consent.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
+import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/highlighted_note.dart';
 import 'package:side_effect_tracker/widgets/risk_indicator.dart';
+import 'package:side_effect_tracker/widgets/serious_tag.dart';
 import 'package:side_effect_tracker/widgets/why_this_alert.dart';
 
 /// The real report: saved medicines + the latest diary note go to the backend (POST /report),
@@ -40,6 +43,24 @@ class _LiveReportViewState extends State<LiveReportView> {
   DiaryEntry? _entry;
   // The app's own emergency check (a safety net that does not need the backend).
   List<RedFlagHit> _localFlags = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    noteSavedSignal.addListener(_onNoteSaved);
+  }
+
+  @override
+  void dispose() {
+    noteSavedSignal.removeListener(_onNoteSaved);
+    super.dispose();
+  }
+
+  /// A diary note was just saved (and automatic check is on): check it.
+  void _onNoteSaved() {
+    if (!mounted || _loading) return;
+    _check();
+  }
 
   Future<void> _check() async {
     setState(() {
@@ -131,6 +152,10 @@ class _LiveReportViewState extends State<LiveReportView> {
         if (report == null && _localFlags.isNotEmpty) ...[
           const SizedBox(height: 16),
           const RiskIndicator(level: RiskLevel.high),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: CallEmergencyButton(),
+          ),
           _LocalRedFlags(hits: _localFlags),
         ],
         if (report != null && entry != null) ...[
@@ -197,6 +222,11 @@ class _ReportResult extends StatelessWidget {
           level: risk,
           incomplete: report.unknownMedicines.isNotEmpty,
         ),
+        if (risk == RiskLevel.high)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: CallEmergencyButton(),
+          ),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -286,9 +316,19 @@ class _SymptomCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            result.symptom,
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  result.symptom,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (alert.level == AlertLevel.urgent) ...[
+                const SizedBox(width: 8),
+                const SeriousTag(),
+              ],
+            ],
           ),
         ),
         AlertCard(
@@ -337,7 +377,16 @@ class _LocalRedFlags extends StatelessWidget {
         for (final MapEntry(key: flag, value: words) in wordsOf.entries) ...[
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(flag, style: Theme.of(context).textTheme.titleMedium),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(flag,
+                      style: Theme.of(context).textTheme.titleMedium),
+                ),
+                const SizedBox(width: 8),
+                const SeriousTag(),
+              ],
+            ),
           ),
           AlertCard(
             alert: alertFor(symptom: flag),

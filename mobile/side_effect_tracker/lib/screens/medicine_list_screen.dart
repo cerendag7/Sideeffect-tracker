@@ -3,6 +3,8 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/screens/settings_screen.dart';
+import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/medicine_photo_button.dart';
 
 /// Screen to enter, add and delete medicines.
@@ -153,7 +155,10 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     final medicines = _store.medicines;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Medicine List')),
+      appBar: AppBar(
+        title: const Text('Medicine List'),
+        actions: const [EmergencyButton(), SettingsButton()],
+      ),
       body: Column(
         children: [
           Padding(

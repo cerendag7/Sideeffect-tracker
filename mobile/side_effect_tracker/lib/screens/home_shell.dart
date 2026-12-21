@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/api_client.dart';
+import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/screens/daily_diary_screen.dart';
 import 'package:side_effect_tracker/screens/insights_screen.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
@@ -36,7 +37,24 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    openTabRequest.addListener(_onTabRequest);
+  }
+
+  /// Another screen asked for a tab (for example "See report" after saving a note).
+  void _onTabRequest() {
+    final index = openTabRequest.value;
+    if (index == null) return;
+    openTabRequest.value = null; // Request handled.
+    if (!mounted || index < 0 || index >= _screens.length) return;
+    setState(() => _selectedIndex = index);
+    if (index == _insightsIndex) _insightsOpened.value++;
+  }
+
+  @override
   void dispose() {
+    openTabRequest.removeListener(_onTabRequest);
     _insightsOpened.dispose();
     super.dispose();
   }

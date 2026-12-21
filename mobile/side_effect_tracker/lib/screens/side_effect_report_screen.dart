@@ -4,7 +4,9 @@ import 'package:side_effect_tracker/data/sample_report_data.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
 import 'package:side_effect_tracker/models/side_effect.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
+import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
+import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/live_report_view.dart';
 
@@ -35,7 +37,7 @@ class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Side-Effect Report'),
-        actions: const [HelpButton()],
+        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

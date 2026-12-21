@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/diary_storage.dart';
 import 'package:side_effect_tracker/data/speech_input.dart';
+import 'package:side_effect_tracker/logic/app_events.dart';
+import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
+import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
+import 'package:side_effect_tracker/widgets/emergency_button.dart';
 
 /// Screen to write a short note, save it with date and time, and list past notes.
 class DailyDiaryScreen extends StatefulWidget {
@@ -83,6 +87,17 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
     FocusScope.of(context).unfocus(); // Close the keyboard.
 
     await _storage.saveEntries(_entries);
+
+    // Automatic check: the live report listens to this signal and checks the new note.
+    if (!mounted || !appSettings.autoCheck) return;
+    noteSavedSignal.value++;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('Note saved. Checking it now...'),
+      action: SnackBarAction(
+        label: 'See report',
+        onPressed: () => openTabRequest.value = 2, // 2 = Report tab
+      ),
+    ));
   }
 
   /// Deletes the chosen note from the list and updates the device storage.
@@ -99,7 +114,7 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Daily Diary'),
-        actions: const [HelpButton()],
+        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
