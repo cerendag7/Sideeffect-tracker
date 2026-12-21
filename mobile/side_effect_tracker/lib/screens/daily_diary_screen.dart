@@ -4,6 +4,7 @@ import 'package:side_effect_tracker/data/speech_input.dart';
 import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
+import 'package:side_effect_tracker/screens/body_map_screen.dart';
 import 'package:side_effect_tracker/screens/help_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
@@ -94,6 +95,15 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
     _controller.selection = TextSelection.collapsed(offset: text.length);
   }
 
+  /// Body map: the user taps a body part and a feeling; the sentence is added to the note.
+  Future<void> _openBodyMap() async {
+    final sentence = await Navigator.push<String>(
+      context,
+      MaterialPageRoute<String>(builder: (_) => const BodyMapScreen()),
+    );
+    if (sentence != null && mounted) _addPhrase(sentence);
+  }
+
   Future<void> _saveNote() async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
@@ -159,6 +169,12 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
                   label: Text(label),
                   onPressed: () => _addPhrase(phrase),
                 ),
+              ActionChip(
+                key: const Key('bodyMapButton'),
+                avatar: const Icon(Icons.accessibility_new, size: 18),
+                label: const Text('Body map'),
+                onPressed: _openBodyMap,
+              ),
             ],
           ),
           const SizedBox(height: 16),
