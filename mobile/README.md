@@ -1,188 +1,201 @@
-# SideEffect Tracker — Mobile (Student 3)
+# SideEffect Tracker — Mobile app "SideTrace" (Student 3)
 
-Bu klasör sadece Flutter mobil çalışmasını içerir. Backend dosyalarına dokunulmaz.
+This folder contains only the Flutter mobile work. Backend files are not touched here.
+
+SideTrace is an Android app. You list your medicines, write short diary notes about how you feel,
+and the app compares the symptoms in your notes with the known side effects on the drug labels.
+It also warns about interactions, allergies and conditions, keeps medicine stock, and makes a PDF
+for your doctor and an emergency card.
+
+> Educational prototype, not medical advice. In an emergency call 112.
 
 ```
 mobile/
-├── namer_app/                 # Hafta 1: Flutter "Your first Flutter app" codelab
-├── side_effect_tracker/       # Asıl uygulama (Hafta 2-6)
-│   ├── lib/
-│   │   ├── main.dart          # runApp
-│   │   ├── app.dart           # MaterialApp, tema
-│   │   ├── config/
-│   │   │   └── api_config.dart              # Hafta 5: backend adresi (--dart-define)
-│   │   ├── screens/           # Ekranlar (sadece arayüz)
-│   │   │   ├── home_shell.dart              # alt menü + ekran geçişi
-│   │   │   ├── medicine_list_screen.dart    # Hafta 2
-│   │   │   ├── daily_diary_screen.dart      # Hafta 3
-│   │   │   └── side_effect_report_screen.dart # Hafta 4 (+ Hafta 6: Live/Sample)
-│   │   ├── logic/             # Kurallar (saf Dart, test edilebilir)
-│   │   │   ├── medicine_store.dart          # boş/tekrar kontrolü
-│   │   │   ├── alert_rules.dart             # uyarı kuralları + acil ifade taraması
-│   │   │   ├── frequency_mapper.dart        # Hafta 5: backend frekansı -> Common/Rare/Unknown
-│   │   │   └── report_summary.dart          # Hafta 6: birden çok ilaç -> tek uyarı
-│   │   ├── models/            # Veri modelleri
-│   │   ├── data/              # Cihazda saklama + örnek veri
-│   │   │   └── api_client.dart              # Hafta 5-6: backend istekleri (http)
-│   │   ├── widgets/           # Tekrar kullanılan küçük widget'lar
-│   │   │   └── live_report_view.dart        # Hafta 6: gerçek rapor (POST /report)
-│   │   └── utils/             # Tarih biçimi
-│   └── test/                  # Birim ve widget testleri
+├── namer_app/                 # Week 1: Flutter "Your first Flutter app" codelab
+├── side_effect_tracker/       # The real app (weeks 2-7)  -> see its own README
 └── docs/
-    ├── screen_sketches.md     # 3 ekran taslağı + geçişler
-    ├── alert_rules.md         # Uyarı kuralları tablosu
-    └── week1..6_notes.md      # Haftalık kararlar ve demo adımları
+    ├── screen_sketches.md     # 3 first screen sketches and transitions
+    ├── alert_rules.md         # Alert rules table
+    ├── student2_features.md   # Features added by Student 2 (voice, photo, charts, ...)
+    └── week1..7_notes.md      # Weekly decisions and demo steps
 ```
 
-## Çalıştırma
-Uygulama **backend olmadan da açılır** (Medicines ve Diary çevrimdışı çalışır, ilaç yazımı denetlenmeden eklenir).
-**Gerçek yan etki raporu için backend gerekir** (Hafta 5-6): ilaç adı denetimi ve Report > Live.
-- İlaç listesi ve günlük notları telefonda saklanır (uygulama kapanıp açılsa da kalır).
-- **Report > Sample** hâlâ örnek veriyle çalışır (backend istemez). **Report > Live** günlüğün son notunu backend'e gönderir.
+## What the app does
 
-İki yoldan biri seçilir. A yolu en hızlısıdır ve kurulum gerektirmez.
+| Area | Features |
+|---|---|
+| **Home** | Greeting, mood of the day (emoji), water tracker, today's summary, shortcuts |
+| **Medicines** | Add and delete medicines (typos fixed by the backend), photo of the box (Gemini, only with permission), stock, safety check |
+| **Diary** | Notes with date and time, quick symptom buttons, **body map**, voice input, mood |
+| **Report** | Live report from the backend: symptoms found, alerts (red / orange / blue), frequency (Common / Rare / Unknown), FDA report counts, boxed warnings, "Why this alert?", risk indicator, **Call 112** and **Tell my contact** on serious results |
+| **Insights** | Weekly charts, timeline, weekly summary in words |
+| **Safety check** | Interactions between medicines, same medicine twice, allergy and condition warnings, with the label sentence as evidence |
+| **Reports & tools** | **Doctor PDF report**, **emergency card PDF**, **medicine stock** (days left, refill, expiry) |
+| **Settings** | Light / dark theme, text size, automatic check, profile, **app lock** (fingerprint or screen lock), **daily reminders**, download and delete my data |
+| **Safety net** | 112 button on every main screen, "SERIOUS" tag, the app's own emergency-word check (works without the backend), SMS to an emergency contact |
+| **Android** | Home-screen widget (Write a note, Call 112), new app name and icon |
 
-### A) APK ile kurulum (Flutter gerekmez)
-1. APK'yı indir: [SideEffectTracker.apk](https://drive.google.com/file/d/1p-UY7FeBCLvHk0C93R588ycdquqUW1g8/view?usp=sharing) (yaklaşık 49 MB, Android).
-2. Drive "virüs taraması yapılamıyor" derse **Yine de indir**'e bas (APK dosyalarında normaldir).
-3. Dosyaya dokun. İstenirse "bilinmeyen kaynaktan yükleme" iznini ver.
-4. Play Protect uyarırsa **Yine de yükle**'yi seç. Uygulama Play Store'da olmadığı için uyarı normaldir.
-5. Uygulama listesinden **SideEffect Tracker**'ı aç.
+## Run it
 
-> **Not:** APK telefona kurulur ama **canlı rapor için backend'e ulaşmalıdır** (PC IP'siyle derlenmiş APK ve aynı Wi-Fi). Backend yoksa Medicines ve Diary çalışır, ilaç denetimi ve Report > Live çalışmaz.
+The app opens **without** the backend (Medicines and Diary work offline). The real side-effect report,
+medicine name check, safety check, PDFs and stock need the backend.
 
-> APK repoda tutulmaz (`build/` klasörü `.gitignore`'dadır); sadece yukarıdaki link üzerinden dağıtılır.
+Choose one way. A is the fastest and needs no setup.
 
-### B) Kaynak koddan çalıştırma
+### A) Install the APK (no Flutter needed)
 
-**1. Gerekenler**
+1. Download the APK: [SideEffectTracker.apk](https://drive.google.com/file/d/1p-UY7FeBCLvHk0C93R588ycdquqUW1g8/view?usp=sharing) (about 50 MB, Android).
+2. If Drive says it cannot scan for viruses, press **Download anyway** (normal for APK files).
+3. Tap the file. If asked, allow installing from unknown sources.
+4. If Play Protect warns, choose **Install anyway**. The app is not on Play Store, so this is normal.
+5. Open **SideTrace** from the app list.
 
-| Araç | Ne için | Kontrol |
+> The APK is built for one computer's IP address. For the live features the phone must reach the backend
+> (same Wi-Fi, backend started with `--host 0.0.0.0`). Without the backend, Medicines, Diary, Home, body map,
+> app lock and reminders still work.
+> The APK is not stored in the repository (`build/` is in `.gitignore`); it is shared only through the link above.
+
+### B) Run from source
+
+**1. Requirements**
+
+| Tool | Used for | Check |
 |---|---|---|
-| Git | Kodu indirmek | `git --version` |
-| Flutter SDK (stable) | Uygulamayı derleyip çalıştırmak | `flutter --version` |
-| Android Studio + Android SDK | Android araçları ve emülatör | `flutter doctor` |
-| Emülatör **veya** Android telefon | Uygulamanın çalışacağı yer | `flutter devices` |
+| Git | Get the code | `git --version` |
+| Flutter SDK (stable) | Build and run the app | `flutter --version` |
+| Android Studio + Android SDK | Android tools and emulator | `flutter doctor` |
+| Emulator **or** Android phone | Where the app runs | `flutter devices` |
 
-Kurulum: Flutter için https://docs.flutter.dev/install, Android Studio için https://developer.android.com/studio
+Install Flutter: <https://docs.flutter.dev/install>, Android Studio: <https://developer.android.com/studio>
 
-Windows ipuçları:
-- Android SDK'yı **boşluksuz** bir klasöre kur (örn. `C:\Android\Sdk`). Kullanıcı adındaki boşluk (`C:\Users\Ad Soyad\...`) derlemeyi bozabilir.
-- Android Studio → **SDK Manager → SDK Tools** içinde şunlar kurulu olsun: Command-line Tools, Platform-Tools, Emulator, **NDK (Side by side)**.
-- Emülatör sanallaştırma ister. Açılmazsa Windows özelliklerinde **Windows Hypervisor Platform** ve **Virtual Machine Platform**'u aç, BIOS'ta sanallaştırmayı etkinleştir, bilgisayarı yeniden başlat.
+Windows tips:
+- Install the Android SDK in a folder **without spaces** (for example `C:\Android\Sdk`).
+- In Android Studio → **SDK Manager → SDK Tools** install: Command-line Tools, Platform-Tools, Emulator, **NDK (Side by side)**.
+- The emulator needs virtualisation. If it does not start, turn on **Windows Hypervisor Platform** and **Virtual Machine Platform**, enable virtualisation in the BIOS and restart.
+- If `flutter` commands hang while "fetching tags", add `--no-version-check` (for example `flutter --no-version-check test`).
 
-Her şeyi şununla kontrol et:
-```
-flutter doctor
-```
-**Flutter** ve **Android toolchain** yeşil tik almalı. *Visual Studio* için kırmızı işaret önemsizdir (sadece Windows masaüstü uygulaması içindir).
+**2. Get the code** (the repository is private; your GitHub account needs access)
 
-**2. Kodu indir** (repo private; GitHub hesabının erişimi olmalı)
 ```
 git clone https://github.com/cerendag7/Sideeffect-tracker.git
 cd Sideeffect-tracker
-git checkout mobile/student3
-```
-`git checkout` satırı sadece PR `main`'e birleşene kadar gerekir.
-
-**3. Paketleri yükle**
-```
 cd mobile/side_effect_tracker
 flutter pub get
 ```
-Beklenen: son satır `Got dependencies!`
 
-**4. (İsteğe bağlı) Testleri çalıştır**
+Expected last line: `Got dependencies!`
+
+**3. (Optional) run the tests**
+
 ```
 flutter test
 ```
-Beklenen: `All tests passed!`
 
-**5. Emülatör başlat veya telefon bağla**
+Expected: `All tests passed!` (209 tests).
+
+**4. Start an emulator or connect a phone**
+
 ```
 flutter emulators
-flutter emulators --launch <emülatör id>
-```
-Android ana ekranı gelene kadar bekle (1-3 dk). Telefon için: **Geliştirici seçenekleri → USB hata ayıklama**'yı aç, kabloyu tak, telefondaki izni onayla. Flutter cihazı görüyor mu kontrol et:
-```
+flutter emulators --launch <emulator id>
 flutter devices
 ```
-`emulator-5554` gibi bir satır (veya telefonun adı) görmelisin.
 
-**6. Uygulamayı çalıştır**
+For a phone: turn on **Developer options → USB debugging**, plug in the cable and accept the prompt.
+You should see `emulator-5554` or your phone's name.
+
+**5. Run the app**
+
 ```
 flutter run -d emulator-5554
 ```
-Cihaz adı olarak bir önceki adımda gördüğünü yaz. **İlk derleme 5-15 dakika sürer** (Gradle dosyaları indirir), sonrakiler birkaç saniyedir. Çalışırken terminalde: `r` = hot reload, `R` = hot restart, `q` = çıkış.
 
-**Alternatif: Chrome'da çalıştırma** (Android gerekmez). `web/` klasörü repoda yoktur, bir kez oluştur:
-```
-flutter create --platforms=web .
-flutter run -d chrome --web-port=5000
-```
-`--web-port=5000` sabit kalmalı: tarayıcı notları adrese göre saklar, port değişirse veriler kaybolmuş gibi görünür.
+The first build takes 5-15 minutes (Gradle downloads files). Then: `r` = hot reload, `R` = hot restart, `q` = quit.
 
-### Backend ile çalıştırma (Hafta 5-6)
+> The app lock, reminders, PDF window, SMS and widget are Android features: use the emulator or a phone, not Chrome.
 
-Backend ayrı bir PowerShell penceresinde çalışır ve uygulama test edilirken **açık kalmalıdır**. İlk kurulum (bir kez):
+### Run with the backend
+
+The backend runs in a separate PowerShell window and must stay open while you test. One-time setup
+(run from the repository root, see [backend/README.md](../backend/README.md) for details):
+
 ```
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r backend/requirements.txt
 python backend/scripts/download_sider.py
 python backend/scripts/download_onsides.py
+python backend/scripts/download_titck.py
 python backend/scripts/build_db.py
 ```
-(komutlar repo kök klasöründen çalıştırılır)
-Başlatma (her seferinde):
+
+Start it (every time; activate the venv first in a new terminal):
+
 ```
 cd backend
 python -m uvicorn app.main:app --host 0.0.0.0
 ```
-- **Gemini (isteğe bağlı):** notlar Gemini ile işlenir. Anahtarı **sadece o terminalde** tanımla, hiçbir dosyaya ve commit'e koyma: `$env:GEMINI_API_KEY="..."` (sunucuyu başlatmadan önce). Anahtar yoksa backend basit kelime eşlemesine düşer; uygulama hangisinin kullanıldığını ekranda yazar.
-- **Backend adresi** (`--dart-define=API_BASE_URL=...`):
 
-| Nerede çalışıyor | Komut |
+- **Gemini (optional):** notes are processed with Gemini. Set the key **only in that terminal**, never in a file
+  or a commit: `$env:GEMINI_API_KEY="..."` (before starting the server). Without a key the backend falls back to
+  simple keyword matching and the app says which method was used.
+- **Backend address** (`--dart-define=API_BASE_URL=...`):
+
+| Where the app runs | Command |
 |---|---|
-| Android emülatörü (varsayılan) | `flutter run -d emulator-5554` (adres `http://10.0.2.2:8000`) |
-| Gerçek telefon (aynı Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<PC_IP>:8000` (PC IP: `ipconfig`) |
-| APK derleme (gerçek telefon için) | `flutter build apk --dart-define=API_BASE_URL=http://<PC_IP>:8000` |
+| Android emulator (default) | `flutter run -d emulator-5554` (address `http://10.0.2.2:8000`) |
+| Real phone (same Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<PC_IP>:8000` (PC IP: `ipconfig`, Wi-Fi adapter) |
+| Build an APK for a real phone | `flutter build apk --dart-define=API_BASE_URL=http://<PC_IP>:8000` |
 
-- Telefon ve PC aynı ağda olmalı; Windows güvenlik duvarı sorarsa erişime izin ver.
-- Chrome (web) için `10.0.2.2` çalışmaz; backend denemeleri Android emülatöründe yapılır.
-- Android'de `INTERNET` izni ve `usesCleartextTraffic` (http için) `AndroidManifest.xml` içinde açıktır.
+- Phone and PC must be on the same network. Open `http://<PC_IP>:8000/docs` in the phone's browser first: if it opens, the app connects too.
+- On Android the `INTERNET` permission and `usesCleartextTraffic` (for plain http) are set in `AndroidManifest.xml`.
 
-### Uygulamada ne denenir?
+## Try it: a demo path (about 5 minutes)
 
-| Ekran | Yapılacak | Beklenen sonuç |
+| Step | What to do | Expected |
 |---|---|---|
-| Medicines | Boş alanla **Add**'e bas | "Please enter a medicine name." |
-| Medicines | `Aspirin` ekle, sonra `aspirin` ekle | İkincisi reddedilir: "This medicine is already in the list." |
-| Medicines | Çöp kutusu simgesine bas | İlaç silinir |
-| Medicines | Uygulamayı tamamen kapatıp aç | İlaçlar yerinde durur |
-| Diary | Not yaz, **Save note**'a bas | Not tarih ve saatle en üste eklenir |
-| Diary | Uygulamayı kapatıp aç | Notlar tarihleriyle geri gelir |
-| Diary | Notun çöp kutusuna bas | Not silinir, yeniden açınca da silik kalır |
-| Medicines (backend açık) | `Aspirn` ekle | `aspirin` olarak düzelir; "aspirin: N known side effects." |
-| Medicines (backend açık) | `xyzabc` ekle | "Not found in the drug database." ve "Did you mean:" önerileri |
-| Medicines (backend kapalı) | Bir ilaç ekle | "Server not reachable: added without checking." |
-| Report > Live | Diary'ye `I have chest pain and difficulty breathing` yaz, **Check my latest note** | Kırmızı "Seek medical help now" kartları (Chest pain, Dyspnoea) |
-| Report > Live (Gemini açık) | `I felt really lightheaded, my ears were buzzing and I could not sleep` | "Symptoms found with Gemini." ve Dizziness, Tinnitus, Insomnia kartları |
-| Report > Sample | Ekranın üstüne bak | Örnek veri kullanıldığını söyleyen kutu vardır |
-| Report > Sample | **Chest pain**, **Difficulty breathing** veya **Severe allergic reaction** seç | Kırmızı "Seek medical help now" uyarısı çıkar; **None** gizler |
-| Report | **Alert rules**'u aç | Sıklık ve "uyarı ne zaman gösterilir" ayrı sütunlarda tablo olarak görünür |
+| 1 | First start | Welcome screen with the disclaimer (must be ticked), then optional profile |
+| 2 | Medicines: add `Aspirn` | Fixed to `aspirin`, "N known side effects" |
+| 3 | Medicines: add `warfarin`, open **Safety check** (shield icon) | Interaction card aspirin + warfarin, "Why?" shows the label sentence |
+| 4 | Diary: **Body map** → head → Pain → Add, then Save | Note "I have a headache." saved, "Checking it now..." |
+| 5 | Report | Alerts with frequency and FDA numbers; "Symptoms found with Gemini / keyword matching" |
+| 6 | Diary: `my face and lips are swollen and I can't breathe` | Red result with **Call 112** and **Tell my contact** |
+| 7 | Home → **Reports & tools** → **Make the PDF** | The phone's PDF window shows the doctor report |
+| 8 | Reports & tools → **Make the card** | Emergency card PDF |
+| 9 | Stock: 10 pills, 3 per day | "3 days left", "buy more soon" |
+| 10 | Settings → **Lock the app**, close and reopen | Lock screen, fingerprint opens the app |
+| 11 | Long-press the home screen → Widgets → SideTrace | Write a note / Call 112 |
 
-### Sık sorunlar
+## Privacy and safety
 
-| Sorun | Çözüm |
+- **Everything is saved on the phone** (`shared_preferences`): medicines, notes, results, profile, stock, mood, water, settings.
+  **Settings → Download my data** copies all of it as JSON; **Delete all my data** removes it all (with a confirmation) and shows the welcome screens again.
+- **What leaves the phone:** medicine names (checks), the note text (report), allergies and conditions (safety check),
+  the data of a PDF (doctor report, emergency card) and stock numbers. The server stores none of it.
+- **AI (Gemini):** used only if the user allows it (permission card). People under 18 (profile age group) never get AI.
+  The Gemini key exists only as an environment variable of the backend; it is never in the app or the repository.
+- **App lock:** optional; the phone's own fingerprint or screen lock. Asked at start and after 30 seconds in the background.
+- **Notifications and widget:** reminders contain no health data; the widget shows no health data either.
+- **The app never calls or sends a message by itself.** 112 opens the dialer, "Tell my contact" opens the message app with the text ready; the user presses the button.
+- **No warning is not proof of safety.** The safety check and the report say so on screen.
+- **Permissions:** `INTERNET`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`. Camera and microphone are used through the phone's own picker and speech window.
+
+## Common problems
+
+| Problem | Fix |
 |---|---|
-| `flutter` tanınmıyor | Flutter `bin` klasörünü PATH'e ekle, **yeni** terminal aç |
-| `flutter doctor`: Android SDK bulunamadı | `flutter config --android-sdk <SDK yolu>` |
-| `flutter doctor`: SDK yolunda boşluk var | SDK'yı boşluksuz klasöre taşı, yukarıdaki `flutter config` komutunu çalıştır |
-| `flutter devices` emülatörü göstermiyor | Emülatör açıldıktan 1-2 dk sonra tekrar dene |
-| Emülatör "hardware acceleration" hatası veriyor | Windows Hypervisor Platform ve Virtual Machine Platform'u aç, yeniden başlat |
-| Derleme "NDK ... not installed" ile düşüyor | Android Studio → SDK Manager → SDK Tools → **NDK (Side by side)** kur |
-| Derleme indirme sırasında duruyor | Aynı komutu tekrar çalıştır; indirilenler korunur |
-| "Server not reachable" | Backend penceresi açık mı? Emülatörde `http://127.0.0.1:8000/drugs?search=asp` PC'de açılıyor mu? Gerçek telefonda `--dart-define` ile PC IP'si verildi mi? |
-| Backend başlarken "port 8000 already in use" | Eski sunucu hâlâ çalışıyor: `Get-NetTCPConnection -LocalPort 8000 -State Listen` ile süreç numarasını bul, `Stop-Process -Id <numara>` |
-| "Gemini could not be used (GEMINI_API_KEY is not set)" | Beklenen: anahtar yoksa kelime eşlemesi kullanılır. Gemini için sunucuyu `$env:GEMINI_API_KEY="..."` tanımladıktan sonra başlat |
+| `flutter` not recognised | Add Flutter's `bin` folder to PATH and open a **new** terminal |
+| `flutter` commands hang | Use `flutter --no-version-check ...`; if needed `flutter clean` first |
+| `flutter doctor`: Android SDK not found | `flutter config --android-sdk <SDK path>` |
+| SDK path contains spaces | Move the SDK to a folder without spaces and run the `flutter config` command above |
+| `flutter devices` shows no emulator | Wait 1-2 minutes after it opens, try again |
+| Emulator "hardware acceleration" error | Turn on Windows Hypervisor Platform and Virtual Machine Platform, restart |
+| Build fails with "NDK ... not installed" | Android Studio → SDK Manager → SDK Tools → **NDK (Side by side)** |
+| Build stops while downloading | Run the same command again; downloads are kept |
+| "Cannot reach the server" | Backend window open? Phone browser opens `http://<PC_IP>:8000/docs`? Real phone built with `--dart-define`? |
+| `uvicorn` not recognised | Activate the venv first (`.venv\Scripts\Activate.ps1`) or use `python -m uvicorn` |
+| Port 8000 already in use | Find it with `Get-NetTCPConnection -LocalPort 8000 -State Listen`, stop it with `Stop-Process -Id <number>` |
+| "Gemini could not be used (GEMINI_API_KEY is not set)" | Expected without a key (keyword matching is used). For Gemini set `$env:GEMINI_API_KEY` before starting the server |
+| Lock asks to "set up a fingerprint or screen lock" | The phone has no lock set; add one in the phone's Settings |
 
-> Eğitim amaçlı prototiptir; tıbbi tavsiye değildir.
+> Educational prototype, not medical advice.
