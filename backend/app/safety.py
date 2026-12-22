@@ -261,7 +261,7 @@ def find_doubles(medicines):
             by_drug.setdefault(drug, []).append(med["query"])
     for drug, queries in by_drug.items():
         if len(queries) > 1:
-            doubles.append({"type": "same_ingredient", "name": drug, "medicines": queries})
+            doubles.append({"type": "same_ingredient", "name": drug, "drugs": [drug], "medicines": queries})
     for name, prefixes in NO_DOUBLE_CLASSES.items():
         members = [d for d in by_drug if _in_class(d, prefixes)]
         if len(members) > 1:
