@@ -104,7 +104,7 @@ Not found → **404**:
 
 ### `GET /side-effects`
 
-All 4,190 side-effect names (MedDRA preferred terms). Symptom extraction maps the user's words to these.
+All 5,113 side-effect names (MedDRA preferred terms). Symptom extraction maps the user's words to these.
 
 ```json
 ["5'nucleotidase increased", "AIDS dementia complex", "Abasia", "..."]
@@ -259,7 +259,7 @@ Interaction, double medicine, allergy and disease warnings. Medicines may be US,
 | `interactions` | two medicines whose US labels mention each other, or each other's drug class ("NSAIDs" in the warfarin label for ibuprofen) |
 | `severity` | `contraindicated` (label: do not use) > `boxed_warning` > `interaction` / `warning` (label mentions it). Lists are sorted most serious first. |
 | `evidence` | the label sentence, so the app can show *why* |
-| `doubles` | `same_ingredient` (Parol + Minoset are both paracetamol) or `same_class` (two NSAIDs, two blood thinners, …) |
+| `doubles` | `same_ingredient` (Parol + Minoset are both paracetamol; `medicines` lists what the user wrote) or `same_class` (two NSAIDs, two blood thinners, …). Both have `name` and `drugs`. |
 | `allergy_alerts.type` | `is_allergen` (the medicine itself), `same_group` (penicillin → amoxicillin), `related_group` (penicillin → cephalosporins), `label` (the label's allergy warning mentions it) |
 | `unrecognized` | allergies and diseases we have no rule for; the app can say so |
 | `labels` | per drug: `found`, `no_label` (openFDA has none), `unavailable` (openFDA could not be reached; no warnings for it) |

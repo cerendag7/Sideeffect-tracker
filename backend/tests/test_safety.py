@@ -48,7 +48,8 @@ def test_no_interaction():
 
 def test_same_ingredient_twice():
     doubles = safety(["Parol", "Minoset"])["doubles"]
-    assert doubles == [{"type": "same_ingredient", "name": "acetaminophen", "medicines": ["Parol", "Minoset"]}]
+    assert doubles == [{"type": "same_ingredient", "name": "acetaminophen", "drugs": ["acetaminophen"],
+                        "medicines": ["Parol", "Minoset"]}]
 
 
 def test_two_nsaids():
