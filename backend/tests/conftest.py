@@ -74,6 +74,9 @@ TR_PRODUCTS = [
     # drug classes come only from one-ingredient products (a combination's ATC code
     # can belong to its other ingredient), so amoxicillin needs one of its own
     ("8690000000097", "LARGOPEN 1 G TABLET", "largopen", "amoksisilin trihidrat", "J01CA04"),
+    # bee products, for allergies to what a medicine contains
+    ("8690000000103", "APIKS PROPOLIS SPREY 30 ML", "apiks", "propolis ekstresi, arı poleni", ""),
+    ("8690000000110", "PROPOLIN DAMLA 20 ML", "propolin", "propolis ekstresi", ""),
 ]
 # (barcode, Turkish ingredient, English name or None, method)
 TR_PRODUCT_DRUGS = [
@@ -87,6 +90,9 @@ TR_PRODUCT_DRUGS = [
     ("8690000000073", "varfarin", "warfarin", "atc"),
     ("8690000000080", "bilinmeyen bitki özü", None, "none"),
     ("8690000000097", "amoksisilin", "amoxicillin", "atc"),
+    ("8690000000103", "propolis ekstresi", None, "none"),
+    ("8690000000103", "arı poleni", None, "none"),
+    ("8690000000110", "propolis ekstresi", None, "none"),
 ]
 
 # Short made-up label sections (app/labels.py), so tests never call openFDA
@@ -101,12 +107,21 @@ FAKE_LABELS = {
         "contraindications": "Known hypersensitivity to ibuprofen. Asthma or allergic-type reactions "
                              "after taking aspirin or other NSAIDs.",
         "warnings": "NSAIDs can lead to new onset of hypertension.",
+        "pregnancy": "Use of NSAIDs at about 30 weeks gestation and later can cause fetal harm; avoid use.",
     },
     "amoxicillin": {
         "contraindications": "A serious hypersensitivity reaction to amoxicillin or to other "
                              "beta-lactam antibacterials such as penicillins.",
+        "pregnancy": "There was no evidence of harm to the fetus due to amoxicillin.",
     },
-    "acetaminophen": {"warnings": "Liver warning: ask a doctor before use if you have liver disease."},
+    # one medicine (Augmentin) has both: its own ingredients must not be an "interaction"
+    "clavulanate": {"contraindications": "History of a serious reaction to amoxicillin and clavulanate."},
+    # a US over-the-counter label: the pregnancy advice is in the warnings, without full stops
+    "naproxen": {"warnings": "If pregnant or breast-feeding, ask a health professional before use. "
+                             "It is especially important not to use naproxen during the last 3 months of pregnancy"},
+    "acetaminophen": {"warnings": "Liver warning: ask a doctor before use if you have liver disease.",
+                      "nursing": "Acetaminophen passes into human milk in small amounts.",
+                      "ingredients": "Inactive ingredients: corn starch, beeswax, povidone."},
 }
 
 

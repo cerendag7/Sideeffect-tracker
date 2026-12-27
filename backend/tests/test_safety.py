@@ -82,7 +82,9 @@ def test_disease_warnings_turkish_words():
     body = safety(["warfarin", "Nurofen", "Parol"],
                   conditions=["Hamileyim", "astım", "karaciğer hastalığı", "düşük tansiyon"])
     found = {(a["matched"], a["drug"], a["severity"]) for a in body["condition_alerts"]}
-    assert ("pregnancy", "warfarin", "contraindicated") in found
+    assert body["pregnancy"]["pregnant"] is True  # "Hamileyim" is checked on its own
+    assert ("pregnant", "warfarin", "contraindicated") in {
+        (a["status"], a["drug"], a["severity"]) for a in body["pregnancy_alerts"]}
     assert ("asthma", "ibuprofen", "contraindicated") in found
     assert ("liver disease", "acetaminophen", "warning") in found
     assert body["condition_alerts"][0]["severity"] == "contraindicated"  # most serious first
@@ -110,6 +112,7 @@ def test_english_allergies_and_diseases():
     body = safety(["Augmentin BID", "warfarin"], allergies=["Penicillin"],
                   conditions=["pregnant", "kidney failure"])
     assert any(a["drug"] == "amoxicillin" for a in body["allergy_alerts"])
-    assert ("pregnancy", "warfarin", "contraindicated") in {
-        (a["matched"], a["drug"], a["severity"]) for a in body["condition_alerts"]}
+    assert ("pregnant", "warfarin", "contraindicated") in {
+        (a["status"], a["drug"], a["severity"]) for a in body["pregnancy_alerts"]}
+    assert all(a["matched"] != "pregnancy" for a in body["condition_alerts"])
     assert body["unrecognized"] == {"allergies": [], "conditions": []}

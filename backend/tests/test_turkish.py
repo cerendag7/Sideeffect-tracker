@@ -102,35 +102,15 @@ def test_find_drug_accepts_turkish_brands():
 
 # ---------- API ----------
 
-def test_barcode_endpoint():
-    response = client.get("/barcode/8690000000073")
-    assert response.status_code == 200
-    assert response.json()["ingredients"][0]["drug"] == "warfarin"
-
-
-def test_unknown_barcode_is_404():
-    assert client.get("/barcode/8690000009999").status_code == 404
-
-
 def test_product_without_english_name():
-    item = client.get("/barcode/8690000000080").json()["ingredients"][0]
+    item = lookup_barcode("8690000000080")["ingredients"][0]
     assert item == {"turkish": "bilinmeyen bitki özü", "drug": None, "in_side_effect_database": False}
 
 
-def test_scan_datamatrix():
-    body = client.post("/scan", json={"code": "(01)08690000000011(21)SN1(17)290600(10)B7"}).json()
-    assert body["serial"] == "SN1" and body["batch"] == "B7" and body["expiry"] == "2029-06-30"
-    assert body["product"]["brand"] == "parol"
-
-
-def test_scan_plain_barcode():
-    body = client.post("/scan", json={"code": "8690000000042"}).json()
-    assert body["serial"] is None
-    assert body["product"]["ingredients"][0]["drug"] == "ibuprofen"
-
-
-def test_scan_unreadable_code_is_400():
-    assert client.post("/scan", json={"code": "hello"}).status_code == 400
+def test_barcode_endpoints_are_removed():
+    # adding a medicine by barcode was taken out of the project (December 2026)
+    assert client.get("/barcode/8690000000073").status_code == 404
+    assert client.post("/scan", json={"code": "8690000000042"}).status_code in (404, 405)
 
 
 def test_drug_search_finds_turkish_brands():

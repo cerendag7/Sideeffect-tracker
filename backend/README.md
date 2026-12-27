@@ -1,8 +1,9 @@
 # SideEffect Tracker — Backend
 
 REST API that answers: *are the symptoms in my diary known side effects of my medicines?*
-It also warns about interactions, allergies and diseases, reads medicine boxes (barcode and DataMatrix code),
-keeps track of stock and expiry, and makes a PDF report for the doctor and an emergency card.
+It also warns about interactions, allergies, diseases and pregnancy, checks whether the dates of a symptom
+and a medicine fit, suggests medicines that can cause a symptom ("Did you forget a medicine?"), keeps track of
+stock and expiry, and makes a PDF report for the doctor and an emergency card.
 Data: SIDER 4.1 and OnSIDES v3.1.1 (side effects on drug labels), openFDA (adverse-event reports and drug labels)
 and the TİTCK list of Turkish medicines. See [DATA.md](DATA.md).
 
@@ -18,7 +19,7 @@ python -m venv .venv
 pip install -r backend/requirements.txt
 python backend/scripts/download_sider.py
 python backend/scripts/download_onsides.py
-python backend/scripts/download_titck.py     # Turkish medicines: barcodes and brand names
+python backend/scripts/download_titck.py     # Turkish medicines: brand names and ingredients
 python backend/scripts/build_db.py
 ```
 
@@ -61,6 +62,27 @@ and never call openFDA or Gemini, so they need no data files, no keys and no int
 Drug names: upper/lower case and small spelling mistakes are accepted (`Aspirn` → `aspirin`),
 and so are Turkish brand and ingredient names (`Parol` → `acetaminophen`, `varfarin` → `warfarin`).
 Symptom names: must be side-effect names from our database (from `GET /side-effects`); case does not matter.
+
+### Medicines: name or name with dates
+
+Every endpoint that takes `medicines` accepts plain names **or** objects with how the medicine is taken
+(the app's question "How long will you take it?"):
+
+```json
+["omeprazole",
+ {"name": "Coraspin",  "type": "regular",      "start_date": "2026-06-01"},
+ {"name": "Parol",     "type": "until_better", "start_date": "2026-12-24"},
+ {"name": "Augmentin", "type": "set_days",     "start_date": "2026-12-10", "days": 7}]
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | `regular` (Regularly), `until_better` (Until I feel better), `set_days` (For a set number of days) |
+| `start_date` | first day |
+| `end_date` | last day; for `set_days` it is calculated from `days` (`2026-12-10` + 7 days → `2026-12-16`); for `until_better` the app sends it when the user marks the medicine finished |
+
+Answers list each medicine with `type`, `start_date`, `end_date` and `status`: `active`, `finished`
+(end date passed: the app shows "Finished") or `not_started`; all `null` for a plain name.
 
 ### `GET /`
 
@@ -191,46 +213,69 @@ Response: the same fields as `POST /check`, plus `note`:
 | `note.unmatched` | symptoms Gemini found that are not in our side-effect list (not checked) |
 | `note.warning` | why the fallback was used; `null` normally |
 
+**Dates and the timing rule.** Send `note_date` (default: today) and medicines with dates. Each match gets `timing`:
+
+```json
+"timing": {"status": "after_end", "fits": false, "days": 10,
+           "message": "Noted 10 days after you finished Augmentin, so Augmentin is unlikely to be the cause."}
+```
+
+| `timing.status` | When | `fits` |
+|---|---|---|
+| `while_taking` | between the start and end date (`days` = day of taking it, day 1 = start) | `true` |
+| `after_end_recent` | 1–3 days after the last dose (side effects can last a few days) | `true` |
+| `after_end` | more than 3 days after the last dose | `false` |
+| `before_start` | before the first dose: cannot be the cause | `false` |
+| `unknown` | no dates | `null` |
+
+`possible_cause` (per symptom) is `true` when at least one medicine with this side effect fits the dates
+(or has no dates). Each match also has `fda_level` / `fda_text`, the FDA count in words:
+`"Often reported"` (at least 1 in 100 FDA reports about the medicine mention it), `"Rarely reported"`
+or `"Not reported to the FDA"`. The raw `fda_reports` number is still there.
+
 Empty note → **400** `{"detail": {"message": "Diary note is empty."}}`.
 
-### `GET /barcode/{barcode}`
+### `GET /side-effects/{symptom}/drugs?limit=10&exclude=...`
 
-The Turkish medicine with this barcode (the 13 digits under the barcode on the box; a 14-digit GTIN is accepted too).
+"Did you forget a medicine?": widely used medicines whose label lists this symptom, most often reported
+to the FDA together with it first. Medicines the user already takes are left out (`exclude`, repeat it
+for each medicine; any name the other endpoints accept). `limit` is 1–50.
 
-```json
-{"barcode": "8699508010752", "product": "ONADRON 0.75 MG TABLET, 100 TABLET", "brand": "onadron",
- "atc": "H02AB02", "ingredients_turkish": "dekzametazon",
- "ingredients": [{"turkish": "dekzametazon", "drug": "dexamethasone", "in_side_effect_database": true}]}
-```
-
-`drug` is the English name to use with the other endpoints (`null` if we could not find one);
-`in_side_effect_database` says whether `/drugs/{name}/side-effects` knows it. Unknown barcode → **404**.
-
-### `POST /scan`
-
-What the phone's camera read on the box: the square code (GS1 DataMatrix) or a plain barcode.
+`/side-effects/Headache/drugs?limit=3&exclude=Parol`
 
 ```json
-{"code": "(01)08699508010752(21)ABC123(17)280131(10)LOT42"}
+{"symptom": "Headache", "source": "openfda",
+ "drugs": [{"name": "levothyroxine", "reports": 28340, "fda_level": "often", "fda_text": "Often reported", "frequency": null},
+           {"name": "prednisone", "reports": 24627, "fda_level": "often", "fda_text": "Often reported", "frequency": null},
+           {"name": "aspirin", "reports": 20799, "fda_level": "often", "fda_text": "Often reported", "frequency": null}]}
 ```
+
+The list comes from about 130 widely used medicines (`COMMON_DRUGS` in `app/symptom_drugs.py`).
+`source` is `"labels"` when openFDA could not be reached: then they are sorted by label frequency and
+`reports` is `null`. Not a side-effect name → **404**. A report lists every medicine the patient took,
+so a high number does not prove the medicine caused the symptom.
+
+### `GET /possible-causes`
+
+General possible causes of a symptom in three categories, the same for every symptom (not a diagnosis).
+The app shows them in "Other possible causes", and alone when Gemini cannot make symptom-specific causes.
 
 ```json
-{"gtin": "08699508010752", "barcode": "8699508010752", "serial": "ABC123", "batch": "LOT42",
- "expiry": "2028-01-31", "expired": false, "days_to_expiry": 409,
- "product": {"product": "ONADRON 0.75 MG TABLET, 100 TABLET", "...": "same as GET /barcode"}}
+{"categories": [{"category": "medicines", "title": "Medicines", "causes": ["A new medicine, or a new dose of an old one", "..."]},
+                {"category": "health", "title": "Health", "causes": ["An infection such as a cold or the flu", "..."]},
+                {"category": "daily_life", "title": "Daily life", "causes": ["Not enough sleep", "Stress or worry", "..."]}],
+ "note": "Symptoms can have many causes. ..."}
 ```
-
-All forms a scanner gives are accepted: with brackets, with the invisible GS separators (ASCII 29), or without them.
-An expiry day of `00` means the last day of the month. Unreadable code → **400**. See `app/datamatrix.py`.
 
 ### `POST /safety`
 
-Interaction, double medicine, allergy and disease warnings. Medicines may be US, European or Turkish names; allergies and diseases are understood in English (common Turkish words work too).
+Interaction, double medicine, allergy, disease and pregnancy warnings. Medicines may be US, European or Turkish names; allergies and diseases are understood in English (common Turkish words work too).
 
 ```json
 {"medicines": ["Coraspin", "warfarin", "Augmentin", "Nurofen", "Apranax"],
- "allergies": ["penicillin"],
- "conditions": ["asthma", "pregnant"]}
+ "allergies": ["penicillin", "bee products"],
+ "conditions": ["asthma"],
+ "pregnant": true, "breastfeeding": false}
 ```
 
 ```json
@@ -246,8 +291,11 @@ Interaction, double medicine, allergy and disease warnings. Medicines may be US,
   "doubles": [{"type": "same_class", "name": "NSAIDs", "drugs": ["ibuprofen", "naproxen"]}],
   "allergy_alerts": [{"allergy": "penicillin", "drug": "amoxicillin", "type": "same_group",
                       "message": "amoxicillin belongs to the penicillins.", "evidence": ["..."]}],
-  "condition_alerts": [{"condition": "pregnant", "matched": "pregnancy", "drug": "warfarin",
-                        "severity": "contraindicated", "evidence": ["..."]}],
+  "condition_alerts": [{"condition": "asthma", "matched": "asthma", "drug": "ibuprofen",
+                        "severity": "warning", "evidence": ["..."]}],
+  "pregnancy": {"pregnant": true, "breastfeeding": false},
+  "pregnancy_alerts": [{"status": "pregnant", "drug": "warfarin", "severity": "contraindicated",
+                        "message": "The warfarin label says not to use it during pregnancy.", "evidence": ["..."]}],
   "unrecognized": {"allergies": [], "conditions": []},
   "labels": {"aspirin": "found", "warfarin": "found", "...": "..."},
   "disclaimer": "Based on US drug labels (openFDA) and the Turkish medicine list (TİTCK). ..."
@@ -259,14 +307,18 @@ Interaction, double medicine, allergy and disease warnings. Medicines may be US,
 | `interactions` | two medicines whose US labels mention each other, or each other's drug class ("NSAIDs" in the warfarin label for ibuprofen) |
 | `severity` | `contraindicated` (label: do not use) > `boxed_warning` > `interaction` / `warning` (label mentions it). Lists are sorted most serious first. |
 | `evidence` | the label sentence, so the app can show *why* |
+| `interactions` (2) | two ingredients of one medicine (amoxicillin and clavulanate in Augmentin) are not compared with each other |
 | `doubles` | `same_ingredient` (Parol + Minoset are both paracetamol; `medicines` lists what the user wrote) or `same_class` (two NSAIDs, two blood thinners, …). Both have `name` and `drugs`. |
-| `allergy_alerts.type` | `is_allergen` (the medicine itself), `same_group` (penicillin → amoxicillin), `related_group` (penicillin → cephalosporins), `label` (the label's allergy warning mentions it) |
+| `allergy_alerts.type` | `is_allergen` (the medicine itself), `same_group` (penicillin → amoxicillin), `related_group` (penicillin → cephalosporins), `label` (the label's allergy warning mentions it), `ingredient` (the medicine contains it: propolis for "bee products"), `related_ingredient` (it contains something that can contain it: propolis for "pollen") |
+| `pregnancy_alerts` | with `pregnant` / `breastfeeding` (or "pregnant", "hamile", "emziriyorum" among the conditions). `severity`: `contraindicated` (do not use), `boxed_warning`, `warning` (avoid, risk to the baby), `info` (the label has advice: ask your doctor). From the label's contraindications, boxed warning, warnings and its pregnancy / nursing sections. |
 | `unrecognized` | allergies and diseases we have no rule for; the app can say so |
 | `labels` | per drug: `found`, `no_label` (openFDA has none), `unavailable` (openFDA could not be reached; no warnings for it) |
 
 Known diseases: asthma, kidney, liver, heart failure, high blood pressure, diabetes, stomach ulcer, glaucoma,
-epilepsy, bleeding disorder, heart rhythm, myasthenia gravis, G6PD, depression, thyroid, prostate, pregnancy, breastfeeding
-(Turkish and English words, see `CONDITIONS` in `app/safety.py`).
+epilepsy, bleeding disorder, heart rhythm, myasthenia gravis, G6PD, depression, thyroid, prostate
+(Turkish and English words, see `CONDITIONS` in `app/safety.py`). Pregnancy and breastfeeding have their own check.
+Allergies to what a medicine contains: bee products (propolis, royal jelly, bee pollen, beeswax, honey) and pollen,
+found in the TİTCK ingredient list and the label's active and inactive ingredients (`INGREDIENT_ALLERGIES`).
 The first check of a new drug takes 1–3 seconds (openFDA); labels are cached in `data/openfda_cache.db`.
 A label that mentions nothing is **not** proof that a combination is safe.
 
@@ -295,15 +347,24 @@ Days left, refill reminder and expiry of each box. The phone keeps the numbers; 
 A PDF to show the doctor (`application/pdf`). The app sends the diary it keeps; nothing is stored on the server.
 
 ```json
-{"patient": {"name": "Jane Doe", "birth_year": 1958, "sex": "female",
+{"patient": {"name": "Jane Doe", "birth_year": 1958, "sex": "female", "blood_type": "A Rh+",
+             "pregnant": false, "breastfeeding": false,
              "allergies": ["penicillin"], "conditions": ["asthma"]},
- "medicines": ["Coraspin", "warfarin"],
- "entries": [{"date": "2026-12-10", "note": "My gums bleed when I brush my teeth", "symptoms": ["Gingival bleeding"]}]}
+ "medicines": [{"name": "Coraspin", "type": "regular", "start_date": "2026-06-01"}, "warfarin"],
+ "entries": [{"date": "2026-12-10", "note": "My gums bleed when I brush my teeth", "symptoms": ["Gingival bleeding"]}],
+ "include": {"patient": true, "medicines": true, "side_effects": true, "safety": true,
+             "diary": true, "diary_notes": true}}
 ```
 
-`symptoms` of each entry are the ones `POST /report` found for that note. The PDF has: patient, medicines
-(name as typed + active ingredient), symptoms that are known side effects (label frequency, boxed warning,
-FDA reports, days noted), safety warnings (as `POST /safety`) and the diary.
+`include` is what the user chose on the "What goes into the report?" screen; a part set to `false` is left
+out (`diary_notes: false` keeps the diary's dates and symptoms but not the note text). All parts are in by default.
+
+`symptoms` of each entry are the ones `POST /report` found for that note. The PDF ("SideTrace: side-effect
+report for the doctor") has: a red line on top when an emergency symptom was noted (chest pain, breathing
+problems, severe allergic reaction), patient (blood type; pregnancy on its own line, not under diseases),
+medicines (name as typed, active ingredient, how taken and dates), symptoms that are known side effects
+(label frequency, only when the label gives one; boxed warning; "Often reported" / "Rarely reported";
+days noted; emergency symptoms marked), safety warnings (as `POST /safety`, pregnancy included) and the diary.
 
 ### `POST /emergency-card` and `POST /emergency-card/pdf`
 
@@ -322,8 +383,8 @@ and `emergency_number` `"112"`. The `/pdf` version returns the card as an A6 PDF
 
 | Status | When |
 |---|---|
-| 400 | `POST /report` with an empty note; `POST /scan` with a code that cannot be read |
-| 404 | drug not found (with suggestions); barcode not in the TİTCK list |
+| 400 | `POST /report` with an empty note |
+| 404 | drug not found (with suggestions); `GET /side-effects/{symptom}/drugs` with a name that is not a side-effect name |
 | 422 | request body has the wrong shape (FastAPI explains which field) |
 | 503 | `data/sider.db` has not been built yet (the message says which scripts to run) |
 
@@ -337,10 +398,13 @@ and `emergency_number` `"112"`. The `/pdf` version returns the card as an A6 PDF
 | `app/openfda.py` | openFDA report counts with cache |
 | `app/check.py` | medicines + symptoms → known side effects |
 | `app/report.py` | diary note → symptoms (Student 2's module) → report |
-| `app/turkish.py` | Turkish medicines: barcode, brand and Turkish ingredient lookups |
-| `app/datamatrix.py` | reads the square code (GS1 DataMatrix) on medicine boxes |
+| `app/turkish.py` | Turkish medicines: brand and Turkish ingredient lookups |
+| `app/datamatrix.py` | reads the square code (GS1 DataMatrix) on medicine boxes, for `POST /stock` |
+| `app/medicines.py` | how a medicine is taken (type, start and end date) and the timing rule |
+| `app/symptom_drugs.py` | medicines that can cause a symptom ("Did you forget a medicine?") |
+| `app/possible_causes.py` | general possible causes: medicines, health, daily life |
 | `app/labels.py` | drug label sections from openFDA, with cache |
-| `app/safety.py` | interaction, double medicine, allergy and disease warnings |
+| `app/safety.py` | interaction, double medicine, allergy, disease and pregnancy warnings |
 | `app/stock.py` | days left, refill and expiry |
 | `app/pdf_report.py` | doctor's PDF report and emergency card (fpdf2) |
 | `app/symptoms.py` | symptom extraction: Gemini, keyword dictionary fallback, matching to our side-effect names (Student 2) |
@@ -352,4 +416,4 @@ and `emergency_number` `"112"`. The `/pdf` version returns the card as an A6 PDF
 | `scripts/meddra_synonyms.py` | maps OnSIDES terms ("Bleeding") to MedDRA preferred terms ("Haemorrhage"); also used by `app/symptoms.py` |
 | `scripts/gemini_*.py` | Student 2: first Gemini call, prompt test, matching demo, evaluation (`gemini_run_all.py` runs them all) |
 | `evaluation/` | Student 2: accuracy of the dictionary and Gemini methods on 100 notes, and the mistakes |
-| `tests/` | `test_api.py`, `test_openfda.py`, `test_meddra_synonyms.py`, `test_turkish.py`, `test_datamatrix.py`, `test_safety.py`, `test_stock_pdf.py` (backend), `test_symptoms.py` and `test_notes.json` (Student 2) |
+| `tests/` | `test_api.py`, `test_openfda.py`, `test_meddra_synonyms.py`, `test_turkish.py`, `test_datamatrix.py`, `test_safety.py`, `test_stock_pdf.py`, `test_week8.py` (backend), `test_symptoms.py` and `test_notes.json` (Student 2) |

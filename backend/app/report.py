@@ -13,6 +13,8 @@ The same method is used when the user did not allow AI (use_ai=False): the note 
 to Gemini.
 """
 
+from datetime import date
+
 from app.check import check
 from app.sider import get_side_effect_names
 from app.symptoms import dictionary_evidence, extract_symptoms
@@ -22,7 +24,9 @@ class EmptyNote(ValueError):
     """The diary note has no text."""
 
 
-def make_report(medicines, note, use_ai=True):
+def make_report(medicines, note, use_ai=True, noted_on=None, today=None):
+    """medicines: names or dicts with their dates (app/medicines.py); noted_on: date of the note (today)."""
+    noted_on = noted_on or today or date.today()
     if not note.strip():
         raise EmptyNote("Diary note is empty.")
 
@@ -53,10 +57,11 @@ def make_report(medicines, note, use_ai=True):
             "Symptoms were found with simple keyword matching instead."
         )
 
-    result = check(medicines, symptoms)
+    result = check(medicines, symptoms, noted_on=noted_on, today=today)
     return {
         "note": {
             "text": note,
+            "date": str(noted_on),
             "method": method,          # "gemini" or "dictionary"
             "symptoms": symptoms,      # side-effect names found in the note
             "evidence": evidence,      # {"Dizziness": ["head is spinning"]}: the words behind each one

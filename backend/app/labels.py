@@ -2,7 +2,8 @@
 
     get_label("warfarin") -> {"boxed_warning": "WARNING: BLEEDING RISK ...",
                               "contraindications": "...", "warnings": "...",
-                              "drug_interactions": "..."}
+                              "drug_interactions": "...", "pregnancy": "...",
+                              "nursing": "...", "ingredients": "..."}
 
 The interaction, allergy and disease warnings (app/safety.py) search these
 sections. Labels are saved in data/openfda_cache.db (table labels), so each
@@ -28,7 +29,14 @@ SECTIONS = {
     "contraindications": ["contraindications"],
     "warnings": ["warnings_and_cautions", "warnings", "precautions"],
     "drug_interactions": ["drug_interactions"],
+    "pregnancy": ["pregnancy", "pregnancy_or_breast_feeding", "teratogenic_effects"],
+    "nursing": ["nursing_mothers", "lactation", "pregnancy_or_breast_feeding"],
+    # what the medicine is made of, for allergies to ingredients (bee products, ...)
+    "ingredients": ["active_ingredient", "inactive_ingredient", "spl_product_data_elements"],
 }
+
+# Saved labels from before a section was added are asked again once
+LABEL_VERSION = 2
 
 
 def _connect():
@@ -76,9 +84,15 @@ def get_label(drug_name):
     """{section: text} of a drug's label ({} if none), or None if openFDA is unreachable."""
     with closing(_connect()) as con, con:
         row = con.execute("SELECT sections FROM labels WHERE drug = ?", (drug_name,)).fetchone()
-        if row:
-            return json.loads(row[0])
+        saved = json.loads(row[0]) if row else None
+        if saved is not None and saved.get("_version") == LABEL_VERSION:
+            saved.pop("_version")
+            return saved
         sections = _ask_label(drug_name)
-        if sections is not None:
-            con.execute("INSERT OR REPLACE INTO labels VALUES (?, ?)", (drug_name, json.dumps(sections)))
+        if sections is None:  # unreachable: an older saved label is better than nothing
+            if saved is not None:
+                saved.pop("_version", None)
+            return saved
+        con.execute("INSERT OR REPLACE INTO labels VALUES (?, ?)",
+                    (drug_name, json.dumps({**sections, "_version": LABEL_VERSION})))
         return sections
