@@ -175,6 +175,17 @@ def get_side_effects(drug_name, db_path=None):
     )
 
 
+def drugs_with_side_effect(side_effect, db_path=None):
+    """Names of every drug whose label lists this side effect (case does not matter)."""
+    with closing(_connect(db_path)) as con:
+        rows = con.execute(
+            "SELECT DISTINCT d.name FROM drugs AS d "
+            "JOIN drug_side_effects AS dse ON dse.drug_id = d.id "
+            "JOIN side_effects AS se ON se.id = dse.side_effect_id "
+            "WHERE lower(se.name) = lower(?)", (side_effect.strip(),)).fetchall()
+    return {ALIASES.get(name, name) for (name,) in rows}
+
+
 def main():
     if len(sys.argv) < 2:
         print("usage: python -m app.sider <drug name>")

@@ -15,13 +15,14 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.check import check
-from app.datamatrix import NotADataMatrix, parse_datamatrix
 from app.medicine_photo import BadImage, PhotoReadingFailed, read_medicine_photo
 from app.pdf_report import doctor_report_pdf, emergency_card, emergency_card_pdf
+from app.possible_causes import possible_causes
 from app.report import EmptyNote, make_report
 from app.safety import safety_check
 from app.stock import stock_status
-from app.turkish import brand_names, fold, lookup_barcode
+from app.symptom_drugs import drugs_for_symptom
+from app.turkish import brand_names, fold
 from app.sider import (
     DatabaseMissing,
     find_drug,
@@ -36,7 +37,7 @@ app = FastAPI(
     title="SideEffect Tracker API",
     description=(
         "Drug side effects from SIDER 4.1 and OnSIDES v3.1.1, FDA report counts and drug labels "
-        "from openFDA, Turkish medicines (barcodes, brand names) from the TİTCK list. "
+        "from openFDA, Turkish medicine names from the TİTCK list. "
         "Educational prototype, not medical advice."
     ),
     version="1.0.0",
@@ -99,9 +100,25 @@ def drug_side_effects(drug_name: str):
     }
 
 
+class Medicine(BaseModel):
+    """A medicine with how it is taken. A plain name ("aspirin") is accepted everywhere too."""
+    name: str = Field(examples=["Parol"])
+    type: Literal["regular", "until_better", "set_days"] | None = Field(
+        default=None, description="regular: every day; until_better: until the user feels better; "
+                                  "set_days: for a set number of days")
+    start_date: date | None = Field(default=None, examples=["2026-12-20"])
+    end_date: date | None = Field(default=None, description="last day; for set_days made from `days` if missing")
+    days: int | None = Field(default=None, ge=1, le=366, description="set_days: number of days")
+
+
+def _medicines(items):
+    return [m if isinstance(m, str) else m.model_dump() for m in items]
+
+
 class CheckRequest(BaseModel):
-    medicines: list[str] = Field(examples=[["aspirin", "omeprazole"]])
+    medicines: list[str | Medicine] = Field(examples=[["aspirin", "omeprazole"]])
     symptoms: list[str] = Field(examples=[["Nausea", "Diarrhoea", "Headache"]])
+    noted_on: date | None = Field(default=None, description="date of the symptoms, for the timing rule")
 
 
 @app.post("/check")
@@ -117,12 +134,14 @@ def check_symptoms(request: CheckRequest):
     the number of openFDA reports (null if openFDA could not be reached).
     `known_term: false` means the symptom is not a side-effect name in the database.
     """
-    return check(request.medicines, request.symptoms)
+    return check(_medicines(request.medicines), request.symptoms, noted_on=request.noted_on)
 
 
 class ReportRequest(BaseModel):
-    medicines: list[str] = Field(examples=[["aspirin", "omeprazole"]])
+    medicines: list[str | Medicine] = Field(examples=[[
+        "omeprazole", {"name": "aspirin", "type": "regular", "start_date": "2026-12-01"}]])
     note: str = Field(examples=["Since this morning I feel dizzy and a bit sick, and my head hurts."])
+    note_date: date | None = Field(default=None, description="day the note was written; default today")
     use_ai: bool = Field(True, description="false: the user did not allow AI, the note is not sent to Gemini")
 
 
@@ -136,10 +155,17 @@ def diary_report(request: ReportRequest):
     (simple keyword matching) when Gemini could not be used; `note.warning` then says why.
     `note.evidence` lists the words of the note behind each symptom ("Why this alert?").
     With `use_ai: false` the note is never sent to Gemini.
+
+    Medicines can carry `type`, `start_date` and `end_date` (or `days`); they come back in
+    `medicines` with `status` (active, finished, not_started). Each match then has `timing`:
+    does the note's date fit the medicine's dates? `possible_cause` is false when no medicine
+    with this side effect was taken at that time. `fda_text` ("Often reported" / "Rarely
+    reported") is the FDA count in words.
     An empty note is answered with 400.
     """
     try:
-        return make_report(request.medicines, request.note, use_ai=request.use_ai)
+        return make_report(_medicines(request.medicines), request.note, use_ai=request.use_ai,
+                           noted_on=request.note_date)
     except EmptyNote as exc:
         raise HTTPException(status_code=400, detail={"message": str(exc)})
 
@@ -202,44 +228,27 @@ def list_side_effects():
     return get_side_effect_names()
 
 
-# ---------- Turkish medicines: barcode and DataMatrix code ----------
+@app.get("/side-effects/{symptom}/drugs")
+def symptom_drugs(symptom: str, limit: int = Query(10, ge=1, le=50),
+                  exclude: list[str] = Query(default=[], description="medicines the user already takes")):
+    """Widely used medicines whose label lists this symptom, most reported to the FDA first
+    ("Did you forget a medicine?").
 
-@app.get("/barcode/{code}")
-def barcode(code: str):
-    """The Turkish medicine with this barcode (the 13 digits under the box's barcode).
-
-    Example: /barcode/8699536090115 -> PAROL 500 MG TABLET, active ingredient
-    parasetamol = acetaminophen. `in_side_effect_database` says if
-    /drugs/{name}/side-effects knows the ingredient. 404 if the barcode is not in the list.
+    Example: /side-effects/Headache/drugs?limit=10&exclude=Parol&exclude=aspirin
+    `source` is "openfda", or "labels" when openFDA could not be reached (then sorted by
+    label frequency and `reports` is null). 404 if the symptom is not a side-effect name.
     """
-    product = lookup_barcode(code)
-    if product is None:
-        raise HTTPException(status_code=404, detail={"message": f"Barcode '{code}' not found in the TİTCK list"})
-    return product
+    result = drugs_for_symptom(symptom, limit=limit, exclude=exclude)
+    if result is None:
+        raise HTTPException(status_code=404, detail={"message": f"'{symptom}' is not a side-effect name"})
+    return result
 
 
-class ScanRequest(BaseModel):
-    code: str = Field(examples=["(01)08699536090115(21)ABC123(17)280131(10)LOT42"])
-
-
-@app.post("/scan")
-def scan(request: ScanRequest):
-    """A scanned code in -> the medicine, plus serial number, batch and expiry date.
-
-    Accepts the box's square code (GS1 DataMatrix) in any form a scanner gives, or a plain
-    13-digit barcode. `product` is null if the barcode is not in the TİTCK list.
-    400 if the code cannot be read.
-    """
-    code = request.code.strip()
-    if code.isdigit():
-        fields = {"gtin": None, "barcode": code, "serial": None, "batch": None,
-                  "expiry": None, "expired": None, "days_to_expiry": None}
-    else:
-        try:
-            fields = parse_datamatrix(code)
-        except NotADataMatrix as exc:
-            raise HTTPException(status_code=400, detail={"message": str(exc)})
-    return {**fields, "product": lookup_barcode(fields["barcode"])}
+@app.get("/possible-causes")
+def general_possible_causes():
+    """General possible causes of a symptom in three categories: medicines, health, daily life.
+    The same for every symptom; not a diagnosis."""
+    return possible_causes()
 
 
 # ---------- safety: interactions, allergies, diseases ----------
@@ -248,6 +257,8 @@ class SafetyRequest(BaseModel):
     medicines: list[str] = Field(examples=[["Coraspin", "warfarin", "Augmentin"]])
     allergies: list[str] = Field(default=[], examples=[["penicillin"]])
     conditions: list[str] = Field(default=[], examples=[["asthma", "kidney failure"]])
+    pregnant: bool = False
+    breastfeeding: bool = False
 
 
 @app.post("/safety")
@@ -258,12 +269,16 @@ def safety(request: SafetyRequest):
       drug class (e.g. the warfarin label lists NSAIDs), with the label sentence.
     - `doubles`: the same ingredient twice (Parol + Minoset) or two medicines of one class.
     - `allergy_alerts`: a medicine is, or belongs to the group of, an allergy (penicillin -> Augmentin).
+    - `allergy_alerts` also covers what a medicine contains: bee products, pollen.
     - `condition_alerts`: the label warns about one of the user's diseases.
+    - `pregnancy_alerts`: with `pregnant` or `breastfeeding` (or those words among the conditions),
+      the label's pregnancy or nursing advice for each medicine.
     Severity: contraindicated > boxed_warning > interaction / warning.
     Medicines, allergies and diseases may be written in Turkish or English;
     `unrecognized` lists the allergies and diseases we could not use.
     """
-    return safety_check(request.medicines, request.allergies, request.conditions)
+    return safety_check(request.medicines, request.allergies, request.conditions,
+                        pregnant=request.pregnant, breastfeeding=request.breastfeeding)
 
 
 # ---------- stock and expiry ----------
@@ -298,6 +313,9 @@ class Patient(BaseModel):
     name: str | None = Field(default=None, examples=["Jane Doe"])
     birth_year: int | None = Field(default=None, examples=[1958])
     sex: str | None = Field(default=None, examples=["female"])
+    blood_type: str | None = Field(default=None, examples=["A Rh+"])
+    pregnant: bool = False
+    breastfeeding: bool = False
     allergies: list[str] = Field(default=[], examples=[["penicillin"]])
     conditions: list[str] = Field(default=[], examples=[["asthma"]])
 
@@ -308,9 +326,20 @@ class DiaryEntry(BaseModel):
     symptoms: list[str] = Field(default=[], description="side-effect names found for this note (from POST /report)")
 
 
+class ReportParts(BaseModel):
+    """Which parts go into the PDF (the user chooses before making it)."""
+    patient: bool = True
+    medicines: bool = True
+    side_effects: bool = True
+    safety: bool = True
+    diary: bool = True
+    diary_notes: bool = Field(True, description="false: the diary shows dates and symptoms, not the note text")
+
+
 class DoctorReportRequest(BaseModel):
     patient: Patient = Patient()
-    medicines: list[str] = Field(examples=[["Coraspin", "warfarin"]])
+    medicines: list[str | Medicine] = Field(examples=[["Coraspin", "warfarin"]])
+    include: ReportParts = ReportParts()
     entries: list[DiaryEntry] = Field(default=[], examples=[[
         {"date": "2026-12-10", "note": "My gums bleed when I brush my teeth.", "symptoms": ["Gingival bleeding"]}]])
 
@@ -318,15 +347,17 @@ class DoctorReportRequest(BaseModel):
 @app.post("/report/pdf", response_class=Response,
           responses={200: {"content": {"application/pdf": {}}, "description": "The PDF file"}})
 def report_pdf(request: DoctorReportRequest):
-    """A PDF to show the doctor: patient, medicines, which noted symptoms are known
-    side effects (label frequency, boxed warning, FDA reports, days noted), safety
-    warnings and the diary. The app sends the diary; nothing is stored on the server.
+    """A PDF to show the doctor: patient (blood type, pregnancy), medicines, which noted
+    symptoms are known side effects (label frequency, boxed warning, how often reported to the
+    FDA, days noted; emergency symptoms marked), safety warnings and the diary.
+    `include` leaves parts out. The app sends the diary; nothing is stored on the server.
     """
     pdf = doctor_report_pdf(
-        request.patient.model_dump(), request.medicines,
-        [{**e.model_dump(), "date": e.date.isoformat()} for e in request.entries])
+        request.patient.model_dump(), _medicines(request.medicines),
+        [{**e.model_dump(), "date": e.date.isoformat()} for e in request.entries],
+        include=request.include.model_dump())
     return Response(pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": 'attachment; filename="side-effect-report.pdf"'})
+                    headers={"Content-Disposition": 'attachment; filename="sidetrace-report.pdf"'})
 
 
 # ---------- emergency card ----------

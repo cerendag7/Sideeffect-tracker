@@ -176,9 +176,10 @@ def test_check_finds_known_side_effects():
     assert response.status_code == 200
     data = response.json()
 
+    no_dates = {"type": None, "start_date": None, "end_date": None, "status": None}
     assert data["medicines"] == [
-        {"query": "Aspirn", "drug": "aspirin"},
-        {"query": "omeprazole", "drug": "omeprazole"},
+        {"query": "Aspirn", "drug": "aspirin", **no_dates},
+        {"query": "omeprazole", "drug": "omeprazole", **no_dates},
     ]
     assert data["unknown_medicines"] == [{"query": "xyz", "suggestions": []}]
 

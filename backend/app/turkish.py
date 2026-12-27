@@ -126,6 +126,16 @@ def english_name(name):
     return ingredients.get(key)
 
 
+def turkish_ingredients(name):
+    """Turkish ingredient texts of every product of a brand, as in the TİTCK list:
+    "Augmentin BID" -> ["amoksisilin trihidrat, potasyum klavulanat"]; [] if unknown."""
+    with closing(sider._connect()) as con:
+        if not _has_tables(con):
+            return []
+        rows = con.execute("SELECT DISTINCT ingredients FROM tr_products WHERE brand = ?", (fold(name),)).fetchall()
+    return [r[0] for r in rows if r[0]]
+
+
 def brand_names():
     """{brand: English drug name} for brands with one ingredient (for the search box)."""
     return {b: d[0] for b, d in _tables(_db())[0].items() if len(d) == 1}
