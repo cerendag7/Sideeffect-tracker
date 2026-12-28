@@ -30,6 +30,7 @@ All scripts run from the `backend` folder, e.g. `python scripts/gemini_hello.py`
 | 4 | `extract_symptoms(text)` with error handling, 25 test notes | `app/symptoms.py`, `tests/test_symptoms.py`, `tests/test_notes.json` | working function, 25 notes |
 | 5 | 50 notes, evaluation, accuracy table (extended to 100 notes for the project sheet) | `tests/test_notes.json`, `scripts/gemini_evaluate.py` → `evaluation/results/v1.md` | accuracy table |
 | 6 | study mistakes, improve prompt, evaluate again | `app/symptoms.py` (prompt v2), `evaluation/results/v2.md`, `evaluation/accuracy_before_after.md` | before/after table |
+| 9 | possible causes per symptom, time and medicines in the note, causes that are not medicines, the supervisor's case | `app/symptom_causes.py`, `app/note_context.py`, `tests/test_symptom_causes.py`, `tests/test_supervisor_case.py` | "slept 3 hours" puts sleep on top; the allergy case |
 
 `extract_symptoms()` returns `{"symptoms", "unmatched", "gemini_terms", "error", "message"}`.
 `error` is `null`, `"empty_note"`, `"api_error"` or `"bad_response"`. Student 1's `app/report.py`
@@ -42,6 +43,7 @@ uses this for `POST /report` and falls back to `extract_with_dictionary()` when 
 | 1–25 | 4 | one or two symptoms in everyday words; notes with no symptoms; an empty note |
 | 26–50 | 5 | harder cases: symptoms that are over, other people's symptoms, worries ("might make my hair fall out"), the disease a drug is taken for, spelling mistakes ("nausous", "hedache"), three symptoms in one note, the same symptom repeated, an instruction hidden in the note |
 | 51–100 | 6 | the same kinds of notes, written after the dictionary and prompt v2 were finished |
+| 101 | 9 | a real case our supervisor told us about (`"split": "case"`): swelling of the face and body after a new medicine, in someone with an allergy to pollen and bee products |
 
 `expected` uses MedDRA preferred terms, the same names as in our database (`GET /side-effects`).
 17 of the 100 notes have no symptom, so wrong extra symptoms are measured too.
@@ -51,6 +53,13 @@ and prompt v2, so both methods are expected to do well on them. Notes 51–100 (
 written afterwards and never used to change the code. Every table shows the two sets separately;
 **the test set is the fair comparison of the methods.** Do not change the code or the dictionary
 because of a mistake on notes 51–100: that would make the test set a development set.
+
+**Real cases (`"split": "case"`).** Note 101 is kept out of the accuracy tables, so the numbers of the
+100 notes stay comparable; `scripts/gemini_evaluate.py --method v2 --ids 101` still runs it.
+`tests/test_supervisor_case.py` checks the whole result: the swelling is found, the emergency check
+gives a red alert (the app shows the 112 button), and "Allergy to the medicine or an ingredient in it"
+is the first possible cause. Limit: the side-effect data has no inactive ingredients, so the app cannot
+say that a medicine contains pollen; it puts the allergy first when someone with an allergy gets swollen.
 
 ## Run everything (weeks 1-6) with one command
 
