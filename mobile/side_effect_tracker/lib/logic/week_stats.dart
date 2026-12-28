@@ -30,7 +30,7 @@ class TimelineItem {
 
 /// The numbers of one week, Monday to Sunday. Plain Dart; the screen only draws it.
 class WeekStats {
-  WeekStats._(this.start, this.days, this.timeline);
+  WeekStats._(this.start, this.days, this.timeline, this.medicines);
 
   factory WeekStats.of({
     required DateTime start,
@@ -62,7 +62,23 @@ class WeekStats {
         if (!e.createdAt.isBefore(first) && e.createdAt.isBefore(end))
           TimelineItem(entry: e, record: recordOf[e.createdAt]),
     ]..sort((a, b) => b.entry.createdAt.compareTo(a.entry.createdAt));
-    return WeekStats._(first, days, timeline);
+
+    // Medicines of the week's checks; the newest check that knows a medicine's type decides it.
+    final byName = <String, RecordMedicine>{};
+    final checked = [
+      for (final item in timeline.reversed)
+        if (item.record != null) item.record!,
+    ];
+    for (final record in checked) {
+      final names = record.medicineInfo.isNotEmpty
+          ? record.medicineInfo
+          : [for (final name in record.medicines) RecordMedicine(name: name)];
+      for (final m in names) {
+        final key = m.name.toLowerCase();
+        if (m.type != null || byName[key] == null) byName[key] = m;
+      }
+    }
+    return WeekStats._(first, days, timeline, byName.values.toList());
   }
 
   /// Monday of the week (00:00).
@@ -71,6 +87,9 @@ class WeekStats {
 
   /// Notes of the week, newest first; unchecked notes are included.
   final List<TimelineItem> timeline;
+
+  /// Medicines of the week's checked notes, with their type when known.
+  final List<RecordMedicine> medicines;
 
   int get checkedNotes => days.fold(0, (sum, d) => sum + d.checkedNotes);
 
@@ -117,8 +136,50 @@ class WeekStats {
           'be an emergency. If you have it now, call your local emergency '
           'number.');
     }
+    text.write(medicinesText(medicines, end: days.last.date));
     return text.toString();
   }
+}
+
+/// Regular and short-term medicines kept apart (Student 2). Same sentences as the backend.
+/// [end]: last day of the week; a short-term medicine that ended before it is "finished".
+String medicinesText(List<RecordMedicine> medicines, {required DateTime end}) {
+  final regular = [
+    for (final m in medicines)
+      if (m.isRegular) m.name
+  ];
+  final shortTerm = [
+    for (final m in medicines)
+      if (m.isShortTerm) m
+  ];
+  final other = [
+    for (final m in medicines)
+      if (!m.isRegular && !m.isShortTerm) m.name,
+  ];
+  final parts = <String>[];
+  if (regular.isNotEmpty)
+    parts.add('Regular medicines: ${regular.join(', ')}.');
+  if (shortTerm.isNotEmpty) {
+    final items = [
+      for (final m in shortTerm)
+        if (m.endDate == null)
+          '${m.name} (until you feel better)'
+        else if (m.endDate!.isBefore(end))
+          '${m.name} (finished on ${shortDate(m.endDate!)})'
+        else
+          '${m.name} (until ${shortDate(m.endDate!)})',
+    ];
+    parts.add('Short-term medicines: ${items.join(', ')}.');
+    if (shortTerm.any((m) => m.endDate != null && m.endDate!.isBefore(end))) {
+      parts.add('Symptoms that start more than 3 days after a short-term '
+          'medicine ended are not linked to it.');
+    }
+  }
+  if (other.isNotEmpty) {
+    parts.add('${parts.isEmpty ? 'Medicines' : 'Other medicines'}: '
+        '${other.join(', ')}.');
+  }
+  return parts.isEmpty ? '' : ' ${parts.join(' ')}';
 }
 
 /// Name of the alert level the backend expects (POST /weekly-summary).

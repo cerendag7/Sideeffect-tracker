@@ -46,5 +46,10 @@ CheckRecord recordFor(
       for (final r in report.results)
         CheckedSymptom(name: r.symptom, level: alertForResult(r).level),
     ],
+    medicineInfo: [
+      for (final m in report.medicines)
+        if (m.name.isNotEmpty)
+          RecordMedicine(name: m.name, type: m.type, endDate: m.endDate),
+    ],
   );
 }
