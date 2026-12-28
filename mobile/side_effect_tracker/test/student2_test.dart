@@ -236,12 +236,12 @@ void main() {
       ]));
       await open(tester, FakeApiClient(reportResponse: _report()));
       expect(find.text('1 note is not checked yet'), findsOneWidget);
-      expect(find.text('Symptoms per day'), findsNothing);
+      expect(find.text('Different symptoms per day'), findsNothing);
 
       await tester.tap(find.byKey(const Key('checkWeekButton')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('checkWeekButton')), findsNothing);
-      expect(find.text('Symptoms per day'), findsOneWidget);
+      expect(find.text('Different symptoms per day'), findsOneWidget);
       expect(find.text('Most frequent symptoms'), findsOneWidget);
       expect(find.text('Nausea, Chest pain (high risk)'), findsOneWidget);
     });
