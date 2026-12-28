@@ -9,6 +9,7 @@ import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
 import 'package:side_effect_tracker/models/safety_models.dart';
 import 'package:side_effect_tracker/models/stock_models.dart';
+import 'package:side_effect_tracker/models/symptom_causes.dart';
 
 /// The only class that talks to the backend. Screens know nothing about HTTP;
 /// they call its methods and get errors as an ApiException.
@@ -84,6 +85,8 @@ class ApiClient {
               'level': apiLevel(day.risk),
             },
         ],
+        // Regular and short-term medicines are kept apart (only names and dates).
+        'medicines': [for (final m in week.medicines) m.toApi()],
       },
       const Duration(seconds: 40),
     );
@@ -106,6 +109,31 @@ class ApiClient {
       for (final item in items)
         PhotoMedicine.fromJson(item as Map<String, dynamic>),
     ];
+  }
+
+  /// 3 to 5 possible causes of each symptom of a note (POST /symptom-causes).
+  /// With [useAi] false the backend gives only the general list and Gemini is not used.
+  Future<SymptomCauses> symptomCauses({
+    required String note,
+    required DateTime noteDate,
+    required List<String> symptoms,
+    required List<String> medicines,
+    List<String> allergies = const [],
+    required bool useAi,
+  }) async {
+    final response = await _post(
+      '/symptom-causes',
+      {
+        'note': note,
+        'note_date': noteDate.toIso8601String().substring(0, 10),
+        'symptoms': symptoms,
+        'medicines': medicines,
+        'allergies': allergies,
+        'use_ai': useAi,
+      },
+      const Duration(seconds: 40),
+    );
+    return SymptomCauses.fromJson(_decode(response));
   }
 
   /// Interaction, double medicine, allergy and disease warnings (POST /safety).
