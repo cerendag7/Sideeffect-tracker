@@ -133,8 +133,11 @@ def mistake_type(row: dict[str, Any], term: str, kind: str) -> str:
 
 # ---------------------------------------------------------------- running
 
-def load_notes(path: Path = NOTES_PATH) -> list[dict[str, Any]]:
-    return json.loads(path.read_text(encoding="utf-8"))["notes"]
+def load_notes(path: Path = NOTES_PATH, include_cases: bool = False) -> list[dict[str, Any]]:
+    """The 100 labelled notes. Notes with split "case" (real cases told to us, from note 101 on)
+    are left out of the accuracy tables so the numbers stay comparable; --ids can still run them."""
+    notes = json.loads(path.read_text(encoding="utf-8"))["notes"]
+    return notes if include_cases else [n for n in notes if n.get("split") != "case"]
 
 
 def run_method(method: str, notes: list[dict[str, Any]], terms: list[str], *,
@@ -305,7 +308,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.method != "dictionary" and not os.environ.get("GEMINI_API_KEY"):
         raise SystemExit("Set GEMINI_API_KEY first.")
 
-    notes = load_notes()
+    notes = load_notes(include_cases=bool(args.ids))
     if args.ids:
         notes = [n for n in notes if n["id"] in set(args.ids)]
 
