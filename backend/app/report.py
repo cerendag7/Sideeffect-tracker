@@ -16,7 +16,8 @@ to Gemini.
 from datetime import date
 
 from app.check import check
-from app.sider import get_side_effect_names
+from app.note_context import mentioned_medicines, onset_date, time_phrases
+from app.sider import get_side_effect_names, get_side_effects
 from app.symptoms import dictionary_evidence, extract_symptoms
 
 
@@ -57,7 +58,17 @@ def make_report(medicines, note, use_ai=True, noted_on=None, today=None):
             "Symptoms were found with simple keyword matching instead."
         )
 
-    result = check(medicines, symptoms, noted_on=noted_on, today=today)
+    # Time in the note (Student 2): "since Monday" means the symptom began on Monday, so the
+    # timing rule uses that day; a short course that ended before it is then not linked.
+    phrases = time_phrases(note, noted_on)
+    symptom_date = onset_date(phrases) or noted_on
+    result = check(medicines, symptoms, noted_on=symptom_date, today=today)
+
+    # Medicines written in the note but missing from the list, and which symptoms their label lists
+    mentioned = mentioned_medicines(note, medicines)
+    for item in mentioned:
+        on_label = {e["side_effect"].lower() for d in item["drugs"] for e in get_side_effects(d)}
+        item["lists"] = [s for s in symptoms if s.lower() in on_label]
     return {
         "note": {
             "text": note,
@@ -67,6 +78,9 @@ def make_report(medicines, note, use_ai=True, noted_on=None, today=None):
             "evidence": evidence,      # {"Dizziness": ["head is spinning"]}: the words behind each one
             "unmatched": unmatched,    # symptoms Gemini found that are not in our list
             "warning": warning,        # null when everything went normally
+            "time": phrases,           # [{"text": "since Monday", "kind": "since", "date": "2026-12-21", ...}]
+            "symptom_date": str(symptom_date),  # used for the timing rule
+            "mentioned_medicines": mentioned,   # [{"query": "Nurofen", "drugs": ["ibuprofen"], "lists": [...]}]
         },
         **result,
     }

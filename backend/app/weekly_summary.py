@@ -1,8 +1,11 @@
 """Weekly summary of the diary in a few sentences (Student 2).
 
-The app sends only the results of the week (dates, symptom names, alert levels), never the notes.
+The app sends only the results of the week (dates, symptom names, alert levels) and the medicine
+names with how they are taken, never the notes.
 Counting is always done here, in code. Gemini may only put the counts into friendlier sentences, and
 its text is used only if check_text() finds nothing new in it; otherwise the plain sentences are used.
+The sentences about emergencies and about the medicines (regular and short-term kept apart) are
+always written by code.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from collections import Counter
 from datetime import date
 from typing import Any, Callable
 
+from app.medicines import schedule
 from app.symptoms import ask_gemini
 
 MAX_LENGTH = 600
@@ -97,15 +101,73 @@ def check_text(text: str, facts: dict[str, Any], all_symptoms: list[str] = ()) -
     )
 
 
+def medicine_groups(medicines, days):
+    """Medicines of the week, regular and short-term apart.
+
+    {"regular": ["Coraspin"], "short_term": [{"name": "Augmentin", "end": date, "finished": True}],
+     "other": ["omeprazole"]}   ("other": no type known)
+    A short-term medicine that ended before the week or starts after it is left out.
+    """
+    groups = {"regular": [], "short_term": [], "other": []}
+    if not days:
+        return groups
+    first = min(d["date"] for d in days)
+    last = max(d["date"] for d in days)
+    for medicine in medicines:
+        med = schedule(medicine, today=last)
+        name = med["name"].strip()
+        if not name:
+            continue
+        start = date.fromisoformat(med["start_date"]) if med["start_date"] else None
+        end = date.fromisoformat(med["end_date"]) if med["end_date"] else None
+        if (end and end < first) or (start and start > last):
+            continue  # not taken in this week
+        if med["type"] == "regular":
+            groups["regular"].append(name)
+        elif med["type"] in ("until_better", "set_days"):
+            groups["short_term"].append({"name": name, "end": end, "finished": bool(end and end < last)})
+        else:
+            groups["other"].append(name)
+    return groups
+
+
+def medicines_text(groups):
+    """Written by code: which medicines were regular and which were short-term this week."""
+    parts = []
+    if groups["regular"]:
+        parts.append("Regular medicines: " + ", ".join(groups["regular"]) + ".")
+    if groups["short_term"]:
+        items = []
+        for med in groups["short_term"]:
+            if med["finished"]:
+                items.append(f"{med['name']} (finished on {_day(med['end'])})")
+            elif med["end"]:
+                items.append(f"{med['name']} (until {_day(med['end'])})")
+            else:
+                items.append(f"{med['name']} (until you feel better)")
+        parts.append("Short-term medicines: " + ", ".join(items) + ".")
+        if any(med["finished"] for med in groups["short_term"]):
+            parts.append("Symptoms that start more than 3 days after a short-term medicine ended "
+                         "are not linked to it.")
+    if groups["other"]:
+        label = "Other medicines" if parts else "Medicines"
+        parts.append(f"{label}: " + ", ".join(groups["other"]) + ".")
+    return (" " + " ".join(parts)) if parts else ""
+
+
 def weekly_summary(
     days: list[dict[str, Any]],
     *,
     use_ai: bool,
+    medicines: list = (),
     all_symptoms: list[str] = (),
     ask_fn: Callable[[str], str] | None = None,
 ) -> dict[str, Any]:
     facts = count_facts(days)
-    plain = {"text": plain_text(facts) + emergency_text(facts), "method": "plain", "warning": None}
+    groups = medicine_groups(list(medicines), days)
+    by_code = emergency_text(facts) + medicines_text(groups)
+    plain = {"text": plain_text(facts) + by_code, "method": "plain", "warning": None,
+             "medicines": _groups_json(groups)}
     if not use_ai or not facts["notes"]:
         return plain
 
@@ -118,4 +180,10 @@ def weekly_summary(
         return {**plain, "warning": f"Gemini could not be used ({exc})."}
     if not check_text(text, facts, all_symptoms):
         return {**plain, "warning": "The AI text did not match your notes, so it was not used."}
-    return {"text": text + emergency_text(facts), "method": "gemini", "warning": None}
+    return {"text": text + by_code, "method": "gemini", "warning": None, "medicines": _groups_json(groups)}
+
+
+def _groups_json(groups):
+    return {"regular": groups["regular"], "other": groups["other"],
+            "short_term": [{"name": m["name"], "end_date": m["end"].isoformat() if m["end"] else None,
+                            "finished": m["finished"]} for m in groups["short_term"]]}
