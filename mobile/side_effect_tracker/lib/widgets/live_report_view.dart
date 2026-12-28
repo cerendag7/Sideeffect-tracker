@@ -5,10 +5,12 @@ import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/alert_reason.dart';
 import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
+import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/logic/note_checker.dart';
 import 'package:side_effect_tracker/logic/red_flag_matcher.dart';
 import 'package:side_effect_tracker/logic/report_summary.dart';
 import 'package:side_effect_tracker/logic/risk_level.dart';
+import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
@@ -17,6 +19,7 @@ import 'package:side_effect_tracker/widgets/alert_card.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/highlighted_note.dart';
+import 'package:side_effect_tracker/widgets/possible_causes_view.dart';
 import 'package:side_effect_tracker/widgets/risk_indicator.dart';
 import 'package:side_effect_tracker/widgets/serious_tag.dart';
 import 'package:side_effect_tracker/widgets/tell_contact_button.dart';
@@ -42,6 +45,7 @@ class _LiveReportViewState extends State<LiveReportView> {
   String? _error;
   ReportResponse? _report;
   DiaryEntry? _entry;
+  List<String> _medicines = const [];
   // The app's own emergency check (a safety net that does not need the backend).
   List<RedFlagHit> _localFlags = const [];
 
@@ -102,6 +106,7 @@ class _LiveReportViewState extends State<LiveReportView> {
         _loading = false;
         _report = report;
         _entry = entry;
+        _medicines = medicines;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -110,6 +115,22 @@ class _LiveReportViewState extends State<LiveReportView> {
         _error = e.message;
       });
     }
+  }
+
+  /// "Add to my list" for a medicine written in the note but missing from the list.
+  Future<void> _addMentioned(String name) async {
+    final store = MedicineStore();
+    for (final m in await _medicineStorage.loadMedicines()) {
+      store.add(m);
+    }
+    final added = store.add(name) == AddMedicineResult.added;
+    if (added) await _medicineStorage.saveMedicines(store.medicines);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(added
+          ? '$name was added to your medicines. Check again to include it.'
+          : '$name is already in your list.'),
+    ));
   }
 
   @override
@@ -161,7 +182,14 @@ class _LiveReportViewState extends State<LiveReportView> {
         ],
         if (report != null && entry != null) ...[
           const SizedBox(height: 16),
-          _ReportResult(report: report, entry: entry, localFlags: _localFlags),
+          _ReportResult(
+            report: report,
+            entry: entry,
+            localFlags: _localFlags,
+            api: widget.api,
+            medicines: _medicines,
+            onAddMedicine: _addMentioned,
+          ),
         ],
       ],
     );
@@ -174,11 +202,17 @@ class _ReportResult extends StatelessWidget {
     required this.report,
     required this.entry,
     required this.localFlags,
+    required this.api,
+    required this.medicines,
+    required this.onAddMedicine,
   });
 
   final ReportResponse report;
   final DiaryEntry entry;
   final List<RedFlagHit> localFlags;
+  final ApiClient api;
+  final List<String> medicines;
+  final ValueChanged<String> onAddMedicine;
 
   /// Urgent alerts first; alerts of the same level keep the order of the backend.
   List<SymptomResult> _mostSeriousFirst(List<SymptomResult> results) => [
@@ -250,6 +284,14 @@ class _ReportResult extends StatelessWidget {
                     for (final hit in missedFlags) hit.found,
                   ],
                 ),
+                if (note.time.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Time in your note: ${note.time.map(_timeText).join(' · ')}',
+                    key: const Key('noteTime'),
+                    style: textTheme.bodyMedium,
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   usedGemini
@@ -271,6 +313,8 @@ class _ReportResult extends StatelessWidget {
               '${report.unknownMedicines.join(', ')}',
             ),
           ),
+        for (final medicine in note.mentionedMedicines)
+          _MentionedMedicineCard(medicine: medicine, onAdd: onAddMedicine),
         const SizedBox(height: 12),
         if (missedFlags.isNotEmpty) _LocalRedFlags(hits: missedFlags),
         if (report.results.isEmpty && missedFlags.isEmpty)
@@ -280,6 +324,14 @@ class _ReportResult extends StatelessWidget {
               result: result,
               words: _wordsFor(result.symptom),
             ),
+        if (note.symptoms.isNotEmpty)
+          PossibleCausesView(
+            key: ValueKey(Object.hash(entry.createdAt, report)),
+            api: api,
+            entry: entry,
+            symptoms: [for (final r in report.results) r.symptom],
+            medicines: medicines,
+          ),
         if (note.unmatched.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -295,6 +347,53 @@ class _ReportResult extends StatelessWidget {
           style: textTheme.bodySmall,
         ),
       ],
+    );
+  }
+}
+
+/// "since Monday (21 December)"
+String _timeText(TimePhrase phrase) {
+  final date = phrase.date;
+  if (date == null || phrase.kind == 'after_dose') return phrase.text;
+  return '${phrase.text} (${shortDate(date)})';
+}
+
+/// A medicine written in the note that is not in the list, with a button to add it.
+class _MentionedMedicineCard extends StatelessWidget {
+  const _MentionedMedicineCard({required this.medicine, required this.onAdd});
+
+  final MentionedMedicine medicine;
+  final ValueChanged<String> onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final drugs = medicine.drugs.join(', ');
+    final same = drugs.toLowerCase() == medicine.query.toLowerCase();
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'You wrote about ${medicine.query}${same ? '' : ' ($drugs)'}, '
+              'which is not in your medicine list.',
+            ),
+            if (medicine.lists.isNotEmpty)
+              Text('Its label lists ${medicine.lists.join(', ')}.'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: Key('addMentioned_${medicine.query}'),
+                onPressed: () => onAdd(medicine.query),
+                icon: const Icon(Icons.add),
+                label: const Text('Add to my list'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -343,12 +442,21 @@ class _SymptomCard extends StatelessWidget {
               : null,
         ),
         WhyThisAlert(words: words, reason: alertReason(result)),
-        for (final match in result.matches)
+        for (final match in result.linkedMatches)
           ListTile(
             dense: true,
             title: Text(match.drug),
             subtitle: Text(_details(match)),
             trailing: FrequencyBadge(frequency: match.frequency),
+          ),
+        // On the label, but not taken when the symptom began: shown, not linked.
+        for (final match in result.unlinkedMatches)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.link_off),
+            title: Text('${match.drug}: not linked'),
+            subtitle: Text(match.timing?.message ??
+                'You were not taking it when this began.'),
           ),
       ],
     );
