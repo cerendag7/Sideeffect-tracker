@@ -227,7 +227,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
           ]),
           if (week.checkedNotes > 0)
-            _InfoCard(title: 'Symptoms per day', children: [
+            _InfoCard(title: 'Different symptoms per day', children: [
               SymptomsPerDayChart(days: week.days),
             ]),
           if (week.symptomDays.isNotEmpty)
