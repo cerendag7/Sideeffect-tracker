@@ -412,6 +412,8 @@ class EmergencyCardRequest(BaseModel):
     blood_type: str | None = Field(default=None, examples=["A Rh+"])
     allergies: list[str] = []
     conditions: list[str] = []
+    pregnant: bool = False
+    breastfeeding: bool = False
     medicines: list[str] = Field(default=[], examples=[["Coraspin", "warfarin"]])
     emergency_contacts: list[Contact] = []
     notes: str | None = None
@@ -421,13 +423,15 @@ def _card(request):
     return emergency_card(
         request.name, request.birth_date.isoformat() if request.birth_date else None, request.blood_type,
         request.allergies, request.conditions, request.medicines,
-        [c.model_dump() for c in request.emergency_contacts], request.notes)
+        [c.model_dump() for c in request.emergency_contacts], request.notes,
+        pregnant=request.pregnant, breastfeeding=request.breastfeeding)
 
 
 @app.post("/emergency-card")
 def emergency_card_json(request: EmergencyCardRequest):
     """The emergency card's content, with `critical_warnings` for paramedics
-    (blood thinners, insulin, steroids, ...) and the emergency number 112."""
+    (blood thinners, insulin, steroids, ...) and the emergency number 112.
+    `pregnant` / `breastfeeding` (or those words among the conditions) give the `pregnancy` line."""
     return _card(request)
 
 

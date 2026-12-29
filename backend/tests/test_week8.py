@@ -292,3 +292,38 @@ def test_combination_medicine_in_report_keeps_its_dates():
         "symptoms": ["Nausea"], "noted_on": "2026-12-12"}).json()
     assert [(m["query"], m["drug"], m["end_date"]) for m in body["medicines"]] == [
         ("Augmentin BID", "amoxicillin", "2026-12-16"), ("Augmentin BID", "clavulanate", "2026-12-16")]
+
+
+# ---------- emergency card: pregnancy ----------
+
+CARD = {"name": "Jane", "blood_type": "A Rh+", "conditions": ["asthma"], "medicines": ["Parol"]}
+
+
+def test_emergency_card_pregnancy_flag():
+    card = client.post("/emergency-card", json={**CARD, "pregnant": True}).json()
+    assert card["pregnancy"] == "Pregnant"
+    assert card["conditions"] == ["asthma"]
+
+
+def test_emergency_card_pregnancy_from_conditions():
+    card = client.post("/emergency-card", json={**CARD, "conditions": ["asthma", "hamile", "emziriyorum"]}).json()
+    assert card["pregnancy"] == "Pregnant and breastfeeding"
+    assert card["conditions"] == ["asthma"]  # not a disease
+
+
+def test_emergency_card_without_pregnancy():
+    assert client.post("/emergency-card", json=CARD).json()["pregnancy"] is None
+
+
+def test_emergency_card_pdf_shows_pregnancy(monkeypatch):
+    written = []
+    real = pdf_report.FPDF.multi_cell
+
+    def spy(self, w, h=None, text="", *args, **kwargs):
+        written.append(text)
+        return real(self, w, h, text, *args, **kwargs)
+
+    monkeypatch.setattr(pdf_report.FPDF, "multi_cell", spy)
+    response = client.post("/emergency-card/pdf", json={**CARD, "breastfeeding": True})
+    assert response.status_code == 200
+    assert "Breastfeeding" in written

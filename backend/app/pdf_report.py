@@ -310,8 +310,21 @@ def doctor_report_pdf(patient, medicines, entries, today=None, include=None):
 # ---------- emergency card ----------
 
 def emergency_card(name, birth_date=None, blood_type=None, allergies=(), conditions=(),
-                   medicines=(), contacts=(), notes=None):
-    """What goes on the card, with the important medicine warnings added."""
+                   medicines=(), contacts=(), notes=None, pregnant=False, breastfeeding=False):
+    """What goes on the card, with the important medicine warnings added.
+
+    Pregnancy and breastfeeding get their own line ("pregnancy"); the words "pregnant" or
+    "emziriyorum" among the conditions count too and are taken out of them.
+    """
+    diseases = []
+    for c in conditions:
+        if _matches_group(fold(c), PREGNANCY_WORDS):
+            pregnant = True
+        elif _matches_group(fold(c), BREASTFEEDING_WORDS):
+            breastfeeding = True
+        else:
+            diseases.append(c)
+    status = [w for w, on in (("pregnant", pregnant), ("breastfeeding", breastfeeding)) if on]
     meds, warnings = [], []
     for typed in medicines:
         drugs, _ = resolve(typed)
@@ -325,7 +338,8 @@ def emergency_card(name, birth_date=None, blood_type=None, allergies=(), conditi
         "birth_date": birth_date,
         "blood_type": blood_type,
         "allergies": list(allergies),
-        "conditions": list(conditions),
+        "conditions": diseases,
+        "pregnancy": " and ".join(status).capitalize() or None,
         "medicines": meds,
         "critical_warnings": warnings,
         "emergency_contacts": list(contacts),
@@ -361,6 +375,7 @@ def emergency_card_pdf(card):
     row("Blood type", card.get("blood_type"), bold=True)
     row("Allergies", ", ".join(card["allergies"]) or "none known", bold=bool(card["allergies"]))
     row("Conditions", ", ".join(card["conditions"]))
+    row("Pregnancy", card.get("pregnancy"), bold=True)
     row("Medicines", "; ".join(m["label"] for m in card["medicines"]))
     if card["critical_warnings"]:
         pdf.set_text_color(170, 0, 0)

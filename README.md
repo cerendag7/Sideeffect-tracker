@@ -37,7 +37,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Run it
 
-- **Backend:** see [backend/README.md](backend/README.md) (setup, every endpoint with an example). 315 automated tests.
+- **Backend:** see [backend/README.md](backend/README.md) (setup, every endpoint with an example). 363 automated tests.
   Data sources are described in [backend/DATA.md](backend/DATA.md).
 - **Mobile app:** see [mobile/README.md](mobile/README.md) (APK or Flutter). 209 automated tests.
 - **Symptom extraction** uses Gemini (`gemini-3.5-flash-lite`) with a free API key from
