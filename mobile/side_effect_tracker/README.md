@@ -24,15 +24,15 @@ flutter run
 
 ## Screens
 
-The bottom bar has **five tabs** (`NavigationBar`). Screens keep their state when you switch tabs (`IndexedStack`).
+The bottom bar (`widgets/bottom_bar.dart`) has **four tabs**: Home, Diary, Medicines, Report. Everything else is in the **side menu** (`widgets/app_menu.dart`): Insights, Safety check, Medicine stock, Reports & tools, Settings, Help and AI, and Call 112. Screens keep their state when you switch tabs (`IndexedStack`).
 The app opens on **Home**. A welcome screen with the disclaimer comes first on the very first start.
 
 | Screen | File | What it does |
 |---|---|---|
-| **Home** | `screens/home_screen.dart` | Greeting with the name, mood of the day (5 emojis), water tracker (goal 8 glasses), today's summary (medicines, notes today, last check), shortcuts to the diary, report, **Reports & tools** and **Safety check** |
-| **Medicines** | `screens/medicine_list_screen.dart` | Add and delete medicines. Empty names and duplicates (Aspirin / aspirin) are refused. The backend checks the name (`Aspirn` → `aspirin`, suggestions when not found, added unchecked when the server is down). Photo of the box (Gemini, only with permission). App bar: **Medicine stock**, **Safety check**, 112, Settings |
-| **Diary** | `screens/daily_diary_screen.dart` | Note with automatic date and time, newest first, delete. Mood, 6 quick symptom buttons, **Body map**, voice input. Saving can check the note right away (setting) |
-| **Report** | `screens/side_effect_report_screen.dart` | **Live:** the latest note and the medicines go to the backend; symptoms found are shown as alert cards (red / orange / blue) with medicine, frequency (**Common / Rare / Unknown**), FDA report count, boxed warning, "Why this alert?" and a risk indicator. **Sample:** hand-written example data and red-flag demos (for when there is no server) |
+| **Home** | `screens/home_screen.dart` | Greeting, one main card (mood of the day + **Write a diary note**) and four tiles: last result, water (goal 8 glasses), medicines, **Safety check** |
+| **Medicines** | `screens/medicine_list_screen.dart` | Add and delete medicines. Empty names and duplicates (Aspirin / aspirin) are refused. The backend checks the name (`Aspirn` → `aspirin`, suggestions when not found, added unchecked when the server is down). Photo of the box (Gemini, only with permission). Links under the list: **Safety check**, **Medicine stock** |
+| **Diary** | `screens/daily_diary_screen.dart` | The note box comes first, with voice input, **Body map** and Save inside it; 6 quick symptom buttons below. Automatic date and time, newest first, delete. Saving can check the note right away (setting). The mood is chosen on Home |
+| **Report** | `screens/side_effect_report_screen.dart` | **Live:** the latest note and the medicines go to the backend; symptoms found are shown as alert cards (red / orange / blue) with medicine, frequency (**Common / Rare / Unknown**), FDA report count, boxed warning, "Why this alert?" and a risk indicator. **See an example report** opens hand-written example data and red-flag demos (for when there is no server) |
 | **Insights** | `screens/insights_screen.dart` | Weekly charts, timeline, "your week in words" (only counted numbers are sent, never the notes) |
 | **Safety check** | `screens/safety_screen.dart` | `POST /safety`: interactions, same medicine twice, allergy and condition warnings, each with the label sentence ("Why?") |
 | **Reports & tools** | `screens/reports_screen.dart` | **Doctor report** and **emergency card** as PDF (the phone's print / save-as-PDF window), links to stock and safety |
@@ -55,6 +55,11 @@ warns on "no chest pain"; this stays on the safe side on purpose.
 **How symptoms are found:** the report says whether **Gemini** or **simple keyword matching** found them.
 The Gemini key is an environment variable of the backend (`GEMINI_API_KEY`); it is never written to a file or committed.
 Gemini is used only if the user allowed AI, and never for people under 18.
+
+## Look of the app
+
+Colours, fonts (Manrope and Outfit, licences in `assets/fonts/`), corners and buttons are in `lib/theme/app_theme.dart`: change a value there and every screen follows.
+The drawings (capsule, gauge, glass, shield, faces) are code in `widgets/illustrations.dart`; the coloured top of a screen is `widgets/page_header.dart`.
 
 ## Connecting to the backend
 

@@ -13,11 +13,10 @@ class WhyThisAlert extends StatelessWidget {
     final theme = Theme.of(context);
     return ExpansionTile(
       title: const Text('Why this alert?'),
-      leading: const Icon(Icons.help_outline),
       dense: true,
       shape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-      childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+      childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Words in your note', style: theme.textTheme.labelLarge),

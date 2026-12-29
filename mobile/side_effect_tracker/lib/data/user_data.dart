@@ -34,12 +34,17 @@ class UserData {
         'allergies': appProfile.allergies,
         'conditions': appProfile.conditions,
         'bloodType': appProfile.bloodType,
+        'pregnant': appProfile.pregnant,
+        'breastfeeding': appProfile.breastfeeding,
         'emergencyContact': {
           'name': appProfile.contactName,
           'phone': appProfile.contactPhone,
         },
       },
       'medicines': prefs.getStringList(MedicineStorage.storageKey) ?? <String>[],
+      // How each medicine is taken (long term, until better, a few days) with its dates.
+      'medicineDetails':
+          _decodeOrKeep(prefs.getString(MedicineStorage.detailsKey) ?? '{}'),
       'diaryNotes': readList(DiaryStorage.storageKey),
       'checkResults': readList(CheckHistoryStorage.storageKey),
       'stock': _decodeOrKeep(prefs.getString(StockStorage.storageKey) ?? '{}'),

@@ -17,16 +17,22 @@ class _SafetyApi extends ApiClient {
   List<String>? sentMedicines;
   List<String>? sentAllergies;
   List<String>? sentConditions;
+  bool? sentPregnant;
+  bool? sentBreastfeeding;
 
   @override
   Future<SafetyReport> safety({
     required List<String> medicines,
     List<String> allergies = const [],
     List<String> conditions = const [],
+    bool pregnant = false,
+    bool breastfeeding = false,
   }) async {
     sentMedicines = medicines;
     sentAllergies = allergies;
     sentConditions = conditions;
+    sentPregnant = pregnant;
+    sentBreastfeeding = breastfeeding;
     if (offline) throw const ApiException('Cannot reach the server.');
     return answer!;
   }

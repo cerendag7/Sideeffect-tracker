@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The main screens are open now (Home tab).
-    expect(find.byKey(const Key('waterAdd')), findsOneWidget);
+    expect(find.byKey(const Key('homeOpenReport')), findsOneWidget);
     expect(appProfile.onboardingDone, isTrue);
     expect(appProfile.name, 'Arif');
     expect(appProfile.ageGroup, '18-40');
@@ -71,7 +71,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome to SideTrace'), findsNothing);
-    expect(find.byKey(const Key('waterAdd')), findsOneWidget);
+    expect(find.byKey(const Key('homeOpenReport')), findsOneWidget);
   });
 
   test('Download my data: medicines, notes and profile are in the text',

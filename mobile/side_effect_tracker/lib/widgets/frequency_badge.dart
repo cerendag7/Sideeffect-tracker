@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:side_effect_tracker/logic/alert_rules.dart';
 import 'package:side_effect_tracker/models/side_effect.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 
 /// "Common" / "Rare" / "Unknown" etiketini küçük renkli bir rozet olarak gösterir.
 class FrequencyBadge extends StatelessWidget {
@@ -9,10 +11,19 @@ class FrequencyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // Only "Rare" stands out: it is the one to ask a doctor about.
+    final rare = alertColors(AlertLevel.warning, colors.brightness);
     final (background, foreground) = switch (frequency) {
-      Frequency.common => (Colors.green.shade100, Colors.green.shade900),
-      Frequency.rare => (Colors.orange.shade100, Colors.orange.shade900),
-      Frequency.unknown => (Colors.grey.shade300, Colors.grey.shade800),
+      Frequency.common => (
+          colors.secondaryContainer,
+          colors.onSecondaryContainer,
+        ),
+      Frequency.rare => (rare.background, rare.foreground),
+      Frequency.unknown => (
+          colors.surfaceContainerHighest,
+          colors.onSurfaceVariant,
+        ),
     };
 
     return Container(
@@ -23,7 +34,7 @@ class FrequencyBadge extends StatelessWidget {
       ),
       child: Text(
         frequency.label,
-        style: TextStyle(color: foreground, fontWeight: FontWeight.bold),
+        style: TextStyle(color: foreground, fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }

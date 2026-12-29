@@ -6,8 +6,10 @@ import 'package:side_effect_tracker/screens/home_screen.dart';
 import 'package:side_effect_tracker/screens/insights_screen.dart';
 import 'package:side_effect_tracker/screens/medicine_list_screen.dart';
 import 'package:side_effect_tracker/screens/side_effect_report_screen.dart';
+import 'package:side_effect_tracker/widgets/app_menu.dart';
+import 'package:side_effect_tracker/widgets/bottom_bar.dart';
 
-/// Main frame with the bottom menu: switches between the 5 screens.
+/// Main frame: 4 daily screens in the bottom bar, the rest in the side menu.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.api, this.initialTab = tabMedicines});
 
@@ -74,36 +76,10 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: _screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _select,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            selectedIcon: Icon(Icons.medication),
-            label: 'Medicines',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
-            label: 'Diary',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment),
-            label: 'Report',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'Insights',
-          ),
-        ],
+      drawer: AppMenu(api: _api),
+      bottomNavigationBar: BottomBar(
+        selected: _selectedIndex,
+        onSelect: _select,
       ),
     );
   }

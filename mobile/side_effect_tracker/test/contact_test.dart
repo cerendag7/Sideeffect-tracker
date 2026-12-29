@@ -85,6 +85,10 @@ void main() {
 
   testWidgets('Profile screen saves the contact and the conditions',
       (tester) async {
+    // The screen got longer (pregnancy switches): use a tall test screen.
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
     await tester.pumpAndSettle();
 

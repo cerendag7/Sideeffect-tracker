@@ -142,14 +142,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('SideTrace is locked'), findsOneWidget);
-      expect(find.byKey(const Key('waterAdd')), findsNothing);
+      expect(find.byKey(const Key('homeOpenReport')), findsNothing);
 
       bio.passes = true;
       await tester.tap(find.byKey(const Key('unlockButton')));
       await tester.pumpAndSettle();
 
       expect(find.text('SideTrace is locked'), findsNothing);
-      expect(find.byKey(const Key('waterAdd')), findsOneWidget);
+      expect(find.byKey(const Key('homeOpenReport')), findsOneWidget);
     });
 
     testWidgets('Settings: the switch turns the lock on', (tester) async {

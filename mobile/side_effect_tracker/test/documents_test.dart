@@ -125,11 +125,24 @@ void main() {
       expect(doctorEntries(many, const []).length, 30);
     });
 
-    test('Emergency card: profile data and a filled-in name when empty', () {
+    test('Emergency card: profile data and a filled-in name when empty', () async {
       final body = emergencyCardBody(profile: appProfile, medicines: const ['warfarin']);
       expect(body['name'], 'Arif');
       expect(body['blood_type'], 'A Rh+');
       expect((body['emergency_contacts'] as List).single['phone'], '0532 000 00 00');
+      expect(body['pregnant'], isFalse);
+      expect(body['breastfeeding'], isFalse);
+
+      // Pregnancy and breastfeeding from the profile go on the card.
+      await appProfile.save(
+          name: 'Arif',
+          ageGroup: '',
+          allergies: '',
+          pregnant: true,
+          breastfeeding: true);
+      final mother = emergencyCardBody(profile: appProfile, medicines: const []);
+      expect(mother['pregnant'], isTrue);
+      expect(mother['breastfeeding'], isTrue);
 
       appProfile.resetInMemory();
       final empty = emergencyCardBody(profile: appProfile, medicines: const []);
@@ -184,7 +197,10 @@ void main() {
     await tester.tap(find.byKey(const Key('doctorPdfButton')));
     await tester.pumpAndSettle();
 
-    expect(api.doctorBody?['medicines'], ['warfarin']);
+    // Saved medicines go as objects with their type (a plain name is a regular one).
+    expect(api.doctorBody?['medicines'], [
+      {'name': 'warfarin', 'type': 'regular'},
+    ]);
     expect(share.shown, ['sidetrace-doctor-report.pdf']);
   });
 

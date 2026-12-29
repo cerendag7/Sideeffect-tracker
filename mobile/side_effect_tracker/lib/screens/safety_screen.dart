@@ -51,6 +51,8 @@ class _SafetyScreenState extends State<SafetyScreen> {
         medicines: _medicines,
         allergies: appProfile.allergyList,
         conditions: appProfile.conditionList,
+        pregnant: appProfile.pregnant,
+        breastfeeding: appProfile.breastfeeding,
       );
       if (!mounted) return;
       setState(() {
@@ -100,6 +102,14 @@ class _SafetyScreenState extends State<SafetyScreen> {
             title: 'Health conditions',
             values: conditions,
             empty: 'None saved (Settings > Profile).',
+          ),
+          _InputSummary(
+            title: 'Pregnancy',
+            values: [
+              if (appProfile.pregnant) 'pregnant',
+              if (appProfile.breastfeeding) 'breastfeeding',
+            ],
+            empty: 'Not set (Settings > Profile).',
           ),
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -190,6 +200,18 @@ class _SafetyScreenState extends State<SafetyScreen> {
               evidence: item.evidence,
             ),
         ]),
+      if (report.pregnancyAlerts.isNotEmpty)
+        _Section(title: 'Pregnancy and breastfeeding', children: [
+          for (final item in report.pregnancyAlerts)
+            _AlertTile(
+              icon: Icons.pregnant_woman,
+              title: '${item.drug}: '
+                  '${item.status == 'breastfeeding' ? 'breastfeeding' : 'pregnancy'}',
+              severity: item.severity,
+              note: item.message.isEmpty ? null : item.message,
+              evidence: item.evidence,
+            ),
+        ]),
       if (report.unknownMedicines.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -228,6 +250,8 @@ String severityLabel(String severity) {
       return 'Serious warning';
     case 'interaction':
       return 'Interaction';
+    case 'info':
+      return 'Ask your doctor';
     default:
       return 'Warning';
   }

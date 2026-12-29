@@ -6,10 +6,12 @@ import 'package:http/http.dart' as http;
 import 'package:side_effect_tracker/config/api_config.dart';
 import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/models/medicine.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
 import 'package:side_effect_tracker/models/safety_models.dart';
 import 'package:side_effect_tracker/models/stock_models.dart';
 import 'package:side_effect_tracker/models/symptom_causes.dart';
+import 'package:side_effect_tracker/models/symptom_drugs.dart';
 
 /// The only class that talks to the backend. Screens know nothing about HTTP;
 /// they call its methods and get errors as an ApiException.
@@ -46,8 +48,10 @@ class ApiClient {
   /// Sends the diary note and the medicines, returns symptoms and check results (POST /report).
   /// With [useAi] false (no permission from the user) the backend does not send the note to Gemini.
   /// The first request can take a few seconds because of openFDA and Gemini.
+  /// Each medicine is a name (String) or a [Medicine]; a [Medicine] is sent as
+  /// `{"name", "type", "start_date", "end_date"}` so the backend can use the dates.
   Future<ReportResponse> report({
-    required List<String> medicines,
+    required List<Object> medicines,
     required String note,
     bool useAi = false,
   }) async {
@@ -55,8 +59,11 @@ class ApiClient {
       () => _client.post(
         Uri.parse('$baseUrl/report'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(
-            {'medicines': medicines, 'note': note, 'use_ai': useAi}),
+        body: jsonEncode({
+          'medicines': [for (final m in medicines) medicineForApi(m)],
+          'note': note,
+          'use_ai': useAi,
+        }),
       ),
       const Duration(seconds: 90),
     );
@@ -136,12 +143,40 @@ class ApiClient {
     return SymptomCauses.fromJson(_decode(response));
   }
 
+  /// "Did you forget a medicine?": medicines whose label lists the symptom
+  /// (GET /side-effects/{symptom}/drugs). [exclude] are the medicines the user
+  /// already takes; [mentioned] are the ones written in the note (they come first).
+  Future<SymptomDrugs> symptomDrugs(
+    String symptom, {
+    int limit = 10,
+    List<String> exclude = const [],
+    List<String> mentioned = const [],
+  }) async {
+    final uri = Uri.parse('$baseUrl/side-effects/${Uri.encodeComponent(symptom)}/drugs')
+        .replace(queryParameters: {
+      'limit': '$limit',
+      if (exclude.isNotEmpty) 'exclude': exclude,
+      if (mentioned.isNotEmpty) 'mentioned': mentioned,
+    });
+    final response = await _send(
+      () => _client.get(uri),
+      const Duration(seconds: 30),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(_detailMessage(response) ??
+          'Server error (${response.statusCode}).');
+    }
+    return SymptomDrugs.fromJson(_decode(response));
+  }
+
   /// Interaction, double medicine, allergy and disease warnings (POST /safety).
-  /// Only medicine, allergy and condition names are sent: no notes, no name.
+  /// Only medicine, allergy and condition names and the pregnancy yes/no are sent: no notes, no name.
   Future<SafetyReport> safety({
     required List<String> medicines,
     List<String> allergies = const [],
     List<String> conditions = const [],
+    bool pregnant = false,
+    bool breastfeeding = false,
   }) async {
     final response = await _post(
       '/safety',
@@ -149,6 +184,8 @@ class ApiClient {
         'medicines': medicines,
         'allergies': allergies,
         'conditions': conditions,
+        'pregnant': pregnant,
+        'breastfeeding': breastfeeding,
       },
       const Duration(seconds: 90), // New drugs: openFDA labels take a few seconds.
     );

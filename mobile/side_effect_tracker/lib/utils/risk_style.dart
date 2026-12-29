@@ -7,8 +7,8 @@ Color riskColor(RiskLevel level, ColorScheme colors) {
   final dark = colors.brightness == Brightness.dark;
   return switch (level) {
     RiskLevel.high => Color(dark ? 0xFFE5534B : 0xFFC62F28),
-    RiskLevel.medium => Color(dark ? 0xFFE0B354 : 0xFFD9962B),
-    RiskLevel.low => Color(dark ? 0xFF4FA68F : 0xFF1B6B5A),
+    RiskLevel.medium => Color(dark ? 0xFFE0B354 : 0xFFC98412),
+    RiskLevel.low => Color(dark ? 0xFF4FC3A6 : 0xFF148A72),
     RiskLevel.none => colors.outline,
   };
 }

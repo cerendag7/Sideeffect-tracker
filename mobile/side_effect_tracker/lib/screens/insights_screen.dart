@@ -13,12 +13,10 @@ import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/check_record.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
-import 'package:side_effect_tracker/screens/help_screen.dart';
-import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
 import 'package:side_effect_tracker/utils/risk_style.dart';
 import 'package:side_effect_tracker/widgets/ai_consent.dart';
-import 'package:side_effect_tracker/widgets/emergency_button.dart';
+import 'package:side_effect_tracker/widgets/page_header.dart';
 import 'package:side_effect_tracker/widgets/week_charts.dart';
 
 /// Weekly summary, charts and timeline. Data: checked notes.
@@ -95,7 +93,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _busy = 'Checking...';
       _error = null;
     });
-    final medicines = await _medicines.loadMedicines();
+    final medicines = await _medicines.loadAll();
     String? error;
     if (medicines.isEmpty) {
       error = 'Add at least one medicine first (Medicines tab).';
@@ -158,86 +156,94 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final ai = _aiSummary;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Your week'),
-        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
-      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Previous week',
-                icon: const Icon(Icons.chevron_left),
-                onPressed: _busy != null ? null : () => _moveWeek(-1),
-              ),
-              Expanded(
-                child: Text(weekTitle(_week),
-                    textAlign: TextAlign.center, style: textTheme.titleMedium),
-              ),
-              IconButton(
-                tooltip: 'Next week',
-                icon: const Icon(Icons.chevron_right),
-                onPressed:
-                    _busy != null || isCurrentWeek ? null : () => _moveWeek(1),
-              ),
-            ],
-          ),
-          if (_busy != null) ...[
-            const LinearProgressIndicator(),
-            const SizedBox(height: 4),
-            Text(_busy!),
-          ],
-          if (_error != null)
-            Card(
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_error!),
-              ),
-            ),
-          if (unchecked.isNotEmpty)
-            _InfoCard(
-              title: unchecked.length == 1
-                  ? '1 note is not checked yet'
-                  : '${unchecked.length} notes are not checked yet',
+          PageHeader(
+            title: 'Your week',
+            subtitle: 'What your notes say together.',
+            child: Row(
               children: [
-                const Text('Only checked notes are counted below.'),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  key: const Key('checkWeekButton'),
+                IconButton(
+                  tooltip: 'Previous week',
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: _busy != null ? null : () => _moveWeek(-1),
+                ),
+                Expanded(
+                  child: Text(weekTitle(_week),
+                      textAlign: TextAlign.center, style: textTheme.titleMedium),
+                ),
+                IconButton(
+                  tooltip: 'Next week',
+                  icon: const Icon(Icons.chevron_right),
                   onPressed:
-                      _busy != null ? null : () => _checkNotes(unchecked),
-                  child: const Text('Check them now'),
+                      _busy != null || isCurrentWeek ? null : () => _moveWeek(1),
                 ),
               ],
             ),
-          _InfoCard(title: 'Summary', children: [
-            Text(ai?.text ?? week.summary),
-            if (ai != null)
-              Text('Written by AI from your counts.',
-                  style: textTheme.bodySmall),
-            if (ai == null && week.checkedNotes > 0)
-              TextButton.icon(
-                key: const Key('aiSummaryButton'),
-                onPressed: _busy != null ? null : () => _writeWithAi(week),
-                icon: const Icon(Icons.auto_awesome_outlined),
-                label: const Text('Write it with AI'),
-              ),
-          ]),
-          if (week.checkedNotes > 0)
-            _InfoCard(title: 'Different symptoms per day', children: [
-              SymptomsPerDayChart(days: week.days),
-            ]),
-          if (week.symptomDays.isNotEmpty)
-            _InfoCard(title: 'Most frequent symptoms', children: [
-              TopSymptomsChart(symptomDays: week.symptomDays),
-            ]),
-          if (week.timeline.isNotEmpty)
-            _InfoCard(title: 'Timeline', children: [
-              for (final item in week.timeline) _TimelineRow(item: item),
-            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_busy != null) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 4),
+                  Text(_busy!),
+                ],
+                if (_error != null)
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(_error!),
+                    ),
+                  ),
+                if (unchecked.isNotEmpty)
+                  _InfoCard(
+                    title: unchecked.length == 1
+                        ? '1 note is not checked yet'
+                        : '${unchecked.length} notes are not checked yet',
+                    children: [
+                      const Text('Only checked notes are counted below.'),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        key: const Key('checkWeekButton'),
+                        onPressed:
+                            _busy != null ? null : () => _checkNotes(unchecked),
+                        child: const Text('Check them now'),
+                      ),
+                    ],
+                  ),
+                _InfoCard(title: 'Summary', children: [
+                  Text(ai?.text ?? week.summary),
+                  if (ai != null)
+                    Text('Written by AI from your counts.',
+                        style: textTheme.bodySmall),
+                  if (ai == null && week.checkedNotes > 0)
+                    TextButton.icon(
+                      key: const Key('aiSummaryButton'),
+                      onPressed: _busy != null ? null : () => _writeWithAi(week),
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Write it with AI'),
+                    ),
+                ]),
+                if (week.checkedNotes > 0)
+                  _InfoCard(title: 'Different symptoms per day', children: [
+                    SymptomsPerDayChart(days: week.days),
+                  ]),
+                if (week.symptomDays.isNotEmpty)
+                  _InfoCard(title: 'Most frequent symptoms', children: [
+                    TopSymptomsChart(symptomDays: week.symptomDays),
+                  ]),
+                if (week.timeline.isNotEmpty)
+                  _InfoCard(title: 'Timeline', children: [
+                    for (final item in week.timeline) _TimelineRow(item: item),
+                  ]),
+              ],
+            ),
+          ),
         ],
       ),
     );

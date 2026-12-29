@@ -3,12 +3,15 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/models/medicine.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/stock_screen.dart';
-import 'package:side_effect_tracker/screens/settings_screen.dart';
-import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/empty_state.dart';
+import 'package:side_effect_tracker/widgets/illustrations.dart';
+import 'package:side_effect_tracker/widgets/medicine_duration.dart';
 import 'package:side_effect_tracker/widgets/medicine_photo_button.dart';
+import 'package:side_effect_tracker/widgets/page_header.dart';
+import 'package:side_effect_tracker/widgets/picture_tile.dart';
 
 /// Screen to enter, add and delete medicines.
 /// The rules are in MedicineStore, device storage is in MedicineStorage,
@@ -34,6 +37,22 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   /// true while asking the backend: the button is off, so nothing is added twice.
   bool _checking = false;
 
+  /// How each saved medicine is taken: normalised name -> medicine.
+  final Map<String, Medicine> _info = {};
+
+  // "How long will you take it?" (the choice for the next medicine to add).
+  String _type = Medicine.regular;
+  DateTime _start = _today();
+  DateTime _end = _inDays(7);
+
+  static DateTime _today() => _inDays(0);
+
+  /// Calendar days from today (no shift when the clocks change).
+  static DateTime _inDays(int days) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + days);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -47,12 +66,13 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   }
 
   Future<void> _loadMedicines() async {
-    final saved = await _storage.loadMedicines();
+    final saved = await _storage.loadAll();
     if (!mounted) return; // Screen closed before reading finished: do not call setState.
     setState(() {
       // Uses add(), so the same rules (empty name, duplicate) apply when loading.
-      for (final name in saved) {
-        _store.add(name);
+      for (final medicine in saved) {
+        _store.add(medicine.name);
+        _info[MedicineStore.normalize(medicine.name)] = medicine;
       }
     });
   }
@@ -71,6 +91,14 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     if (_store.contains(typed)) {
       setState(() {
         _errorText = 'This medicine is already in the list.';
+        _suggestions = [];
+      });
+      return;
+    }
+
+    if (_type == Medicine.setDays && _end.isBefore(_start)) {
+      setState(() {
+        _errorText = 'The last day must not be before the first day.';
         _suggestions = [];
       });
       return;
@@ -121,10 +149,35 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       }
     });
     if (result == AddMedicineResult.added) {
-      _storage.saveMedicines(_store.medicines); // Save on the device.
+      _info[MedicineStore.normalize(name)] = _chosen(name);
+      setState(_resetDuration);
+      _save(); // Save on the device.
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(notice)));
     }
+  }
+
+  /// The medicine with the "How long will you take it?" answer.
+  Medicine _chosen(String name) => switch (_type) {
+        Medicine.untilBetter =>
+          Medicine(name: name, type: _type, startDate: _start),
+        Medicine.setDays =>
+          Medicine(name: name, type: _type, startDate: _start, endDate: _end),
+        _ => Medicine(name: name),
+      };
+
+  void _resetDuration() {
+    _type = Medicine.regular;
+    _start = _today();
+    _end = _inDays(7);
+  }
+
+  /// Saves the list with type and dates.
+  void _save() {
+    _storage.saveAll([
+      for (final name in _store.medicines)
+        _info[MedicineStore.normalize(name)] ?? Medicine(name: name),
+    ]);
   }
 
   /// Tapping a suggestion fills the box and adds it.
@@ -140,7 +193,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
         if (_store.add(name) == AddMedicineResult.added) name,
     ];
     setState(() {});
-    _storage.saveMedicines(_store.medicines);
+    _save();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(added.isEmpty
           ? 'Already in the list.'
@@ -149,143 +202,164 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   }
 
   void _removeMedicine(String name) {
-    setState(() => _store.remove(name));
-    _storage.saveMedicines(_store.medicines); // Update the saved list too.
+    setState(() {
+      _store.remove(name);
+      _info.remove(MedicineStore.normalize(name));
+    });
+    _save(); // Update the saved list too.
   }
+
+  /// A line under the name for short courses; regular medicines stay quiet.
+  Widget? _subtitleFor(String name) {
+    final how = _info[MedicineStore.normalize(name)];
+    return how == null || how.isRegular ? null : Text(how.description);
+  }
+
+  void _open(Widget screen) => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => screen),
+      );
 
   @override
   Widget build(BuildContext context) {
     final medicines = _store.medicines;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Medicine List'),
-        actions: [
-          IconButton(
-            key: const Key('openStockButton'),
-            tooltip: 'Medicine stock',
-            icon: const Icon(Icons.inventory_2_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => StockScreen(api: widget.api),
-              ),
-            ),
-          ),
-          IconButton(
-            key: const Key('openSafetyButton'),
-            tooltip: 'Safety check',
-            icon: const Icon(Icons.health_and_safety_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => SafetyScreen(api: widget.api),
-              ),
-            ),
-          ),
-          const EmergencyButton(),
-          const SettingsButton(),
-        ],
-      ),
-      body: Column(
+      // One ListView: no overflow when the keyboard opens.
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+          PageHeader(
+            title: 'My medicines',
+            subtitle: medicines.isEmpty
+                ? 'Your list is empty.'
+                : '${medicines.length} in your list.',
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('medicineInput'),
-                    controller: _controller,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _addMedicine(),
-                    // Remove the old error as soon as the user types.
-                    onChanged: (_) {
-                      if (_errorText != null || _suggestions.isNotEmpty) {
-                        setState(() {
-                          _errorText = null;
-                          _suggestions = [];
-                        });
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Medicine name',
-                      border: const OutlineInputBorder(),
-                      errorText: _errorText,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('medicineInput'),
+                        controller: _controller,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _addMedicine(),
+                        // Remove the old error as soon as the user types.
+                        onChanged: (_) {
+                          if (_errorText != null || _suggestions.isNotEmpty) {
+                            setState(() {
+                              _errorText = null;
+                              _suggestions = [];
+                            });
+                          }
+                        },
+                        decoration: InputDecoration(
+                          hintText: 'Medicine name',
+                          fillColor: Theme.of(context).colorScheme.surface,
+                          errorText: _errorText,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: FilledButton.icon(
+                        key: const Key('addMedicineButton'),
+                        onPressed: _checking ? null : _addMedicine,
+                        icon: _checking
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.add),
+                        label: const Text('Add'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.icon(
-                    key: const Key('addMedicineButton'),
-                    onPressed: _checking ? null : _addMedicine,
-                    icon: _checking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.add),
-                    label: const Text('Add'),
+                MedicinePhotoButton(api: widget.api, onAdd: _addFromPhoto),
+                if (_suggestions.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Did you mean:'),
+                      for (final suggestion in _suggestions)
+                        ActionChip(
+                          label: Text(suggestion),
+                          onPressed: () => _useSuggestion(suggestion),
+                        ),
+                    ],
                   ),
-                ),
               ],
             ),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
-              child:
-                  MedicinePhotoButton(api: widget.api, onAdd: _addFromPhoto),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: MedicineDuration(
+              type: _type,
+              start: _start,
+              end: _end,
+              onType: (value) => setState(() => _type = value),
+              onStart: (date) => setState(() {
+                _start = date;
+                // The last day cannot be before the first day.
+                if (_end.isBefore(date)) _end = date;
+              }),
+              onEnd: (date) => setState(() => _end = date),
             ),
           ),
-          if (_suggestions.isNotEmpty)
+          const SizedBox(height: 6),
+          if (medicines.isEmpty)
+            const EmptyState(
+              icon: Icons.medication_outlined,
+              title: 'No medicines yet',
+              message: 'Type a medicine name above, or take a photo '
+                  'of the box. Add one to get started.',
+            )
+          else
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text('Did you mean:'),
-                    for (final suggestion in _suggestions)
-                      ActionChip(
-                        label: Text(suggestion),
-                        onPressed: () => _useSuggestion(suggestion),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          Expanded(
-            child: medicines.isEmpty
-                ? const EmptyState(
-                    icon: Icons.medication_outlined,
-                    title: 'No medicines yet',
-                    message: 'Type a medicine name above, or take a photo '
-                        'of the box. Add one to get started.',
-                  )
-                : ListView.builder(
-                    itemCount: medicines.length,
-                    itemBuilder: (context, index) {
-                      final name = medicines[index];
-                      return ListTile(
-                        leading: const Icon(Icons.medication),
-                        title: Text(name),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  for (final (i, name) in medicines.indexed)
+                    Card(  // subtitle below: only short courses show a line
+                      margin: const EdgeInsets.symmetric(vertical: 5),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                        leading: CapsuleArt(index: i, width: 46),
+                        title: Text(name,
+                            style: Theme.of(context).textTheme.titleMedium),
+                        subtitle: _subtitleFor(name),
                         trailing: IconButton(
                           tooltip: 'Delete $name',
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(Icons.close, size: 20),
                           onPressed: () => _removeMedicine(name),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          TileRow(
+            left: PictureTile(
+              key: const Key('openSafetyButton'),
+              picture: const ShieldArt(),
+              title: 'Safety check',
+              subtitle: 'Safe together?',
+              onTap: () => _open(SafetyScreen(api: widget.api)),
+            ),
+            right: PictureTile(
+              key: const Key('openStockButton'),
+              picture: const StockArt(),
+              title: 'Medicine stock',
+              subtitle: 'Days left, refill',
+              onTap: () => _open(StockScreen(api: widget.api)),
+            ),
           ),
         ],
       ),
