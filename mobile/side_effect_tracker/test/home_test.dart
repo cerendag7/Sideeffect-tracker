@@ -43,7 +43,7 @@ void main() {
     expect(await storage.today(), 3);
   });
 
-  testWidgets('Home: greeting with the name, water buttons and mood',
+  testWidgets('Home: greeting with the name and mood',
       (tester) async {
     await appProfile.save(name: 'Arif', ageGroup: '', allergies: '');
     await tester.pumpWidget(MaterialApp(
@@ -56,16 +56,6 @@ void main() {
 
     expect(find.text('Good morning'), findsOneWidget);
     expect(find.text('Arif'), findsOneWidget);
-    expect(find.text('0 / 8 glasses'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('waterAdd')));
-    await tester.pumpAndSettle();
-    expect(find.text('1 / 8 glasses'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('waterRemove')));
-    await tester.pumpAndSettle();
-    expect(find.text('0 / 8 glasses'), findsOneWidget);
-
     await tester.tap(find.byKey(const Key('mood_3')));
     await tester.pumpAndSettle();
     expect(await MoodStorage().today(), 3);
@@ -98,7 +88,7 @@ void main() {
     expect(find.text('Your week'), findsOneWidget);
   });
 
-  testWidgets('The bottom menu has a Home tab with the water tracker',
+  testWidgets('The bottom menu has a Home tab with the tiles',
       (tester) async {
     await tester.pumpWidget(SideEffectTrackerApp(api: FakeApiClient()));
     await tester.pumpAndSettle();
@@ -106,6 +96,8 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('waterAdd')), findsOneWidget);
+    expect(find.byKey(const Key('homeOpenReport')), findsOneWidget);
+    expect(find.byKey(const Key('homeOpenMedicines')), findsOneWidget);
+    expect(find.byKey(const Key('waterAdd')), findsNothing); // No water tracker.
   });
 }

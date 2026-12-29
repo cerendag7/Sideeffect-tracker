@@ -477,7 +477,14 @@ class _SymptomCard extends StatelessWidget {
             dense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             title: Text(match.drug),
-            subtitle: Text(_details(match)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Careful wording: the label lists it, that does not prove the cause.
+                Text('${result.symptom} may be caused by ${match.drug}.'),
+                Text(_details(match)),
+              ],
+            ),
             trailing: FrequencyBadge(frequency: match.frequency),
           ),
         // On the label, but not taken when the symptom began: shown, not linked.

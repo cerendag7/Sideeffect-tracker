@@ -8,13 +8,13 @@ import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/models/check_record.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
+import 'package:side_effect_tracker/screens/stock_screen.dart';
 import 'package:side_effect_tracker/theme/app_theme.dart';
 import 'package:side_effect_tracker/widgets/empty_state.dart';
 import 'package:side_effect_tracker/widgets/illustrations.dart';
 import 'package:side_effect_tracker/widgets/mood_picker.dart';
 import 'package:side_effect_tracker/widgets/page_header.dart';
 import 'package:side_effect_tracker/widgets/picture_tile.dart';
-import 'package:side_effect_tracker/widgets/water_tracker.dart';
 
 /// Home: greeting, one main card (mood + write a note) and four picture tiles.
 class HomeScreen extends StatefulWidget {
@@ -133,13 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 subtitle: 'My last result',
                 onTap: () => openTabRequest.value = tabReport,
               ),
-              right: const WaterTracker(),
-            ),
-          ),
-          FadeSlideIn(
-            delay: const Duration(milliseconds: 100),
-            child: TileRow(
-              left: PictureTile(
+              right: PictureTile(
                 key: const Key('homeOpenMedicines'),
                 picture: const CapsuleArt(),
                 title: _medicineCount == 1
@@ -148,7 +142,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 subtitle: 'In my list',
                 onTap: () => openTabRequest.value = tabMedicines,
               ),
-              right: api == null
+            ),
+          ),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 100),
+            child: TileRow(
+              left: api == null
                   ? const SizedBox.shrink()
                   : PictureTile(
                       key: const Key('homeOpenSafety'),
@@ -156,6 +155,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: 'Safety check',
                       subtitle: 'Safe together?',
                       onTap: () => _open(SafetyScreen(api: api)),
+                    ),
+              right: api == null
+                  ? const SizedBox.shrink()
+                  : PictureTile(
+                      key: const Key('homeOpenStock'),
+                      picture: const StockArt(),
+                      title: 'Medicine stock',
+                      subtitle: 'Days left, refill',
+                      onTap: () => _open(StockScreen(api: api)),
                     ),
             ),
           ),
