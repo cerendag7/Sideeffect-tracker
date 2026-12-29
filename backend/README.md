@@ -370,14 +370,17 @@ days noted; emergency symptoms marked), safety warnings (as `POST /safety`, preg
 
 ```json
 {"name": "Jane Doe", "birth_date": "1958-03-02", "blood_type": "A Rh+",
- "allergies": ["penicillin"], "conditions": ["diabetes"], "medicines": ["Coraspin", "warfarin", "Lantus"],
+ "allergies": ["penicillin"], "conditions": ["diabetes"], "pregnant": false, "breastfeeding": false,
+ "medicines": ["Coraspin", "warfarin", "Lantus"],
  "emergency_contacts": [{"name": "John Doe", "relation": "son", "phone": "0532 000 00 00"}],
  "notes": "Heart valve surgery 2019"}
 ```
 
 The JSON version returns the card with `medicines[].label` (`"Coraspin (aspirin)"`), `critical_warnings` for
 paramedics (`"Anticoagulant: bleeding risk (warfarin)"`, `"Insulin: risk of low blood sugar (insulin glargine)"`, …)
-and `emergency_number` `"112"`. The `/pdf` version returns the card as an A6 PDF to print and carry.
+and `emergency_number` `"112"`. With `pregnant` / `breastfeeding` (or those words among the conditions, which are
+then taken out of `conditions`) the card has `"pregnancy": "Pregnant"` (or `"Breastfeeding"`, `"Pregnant and
+breastfeeding"`; `null` otherwise) and a bold Pregnancy line. The `/pdf` version returns the card as an A6 PDF to print and carry.
 
 ### Errors
 
