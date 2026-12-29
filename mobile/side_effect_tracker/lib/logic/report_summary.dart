@@ -14,13 +14,16 @@ Frequency summaryFrequency(List<DrugMatch> matches) {
 /// Backend sonucundan ekranda gösterilecek uyarıyı üretir.
 /// Red-flag kontrolü alertFor() içinde yapılır; belirti ilacın yan etkisi olmasa bile
 /// ("nefes alamıyorum") acil uyarı çıkar.
+/// A medicine whose dates do not fit (a short course that ended long before) is left out:
+/// the symptom is not linked to it (Student 2).
 Alert alertForResult(SymptomResult result) {
-  if (!result.isKnownSideEffect) {
+  if (!result.isLinkedSideEffect) {
     return alertFor(symptom: result.symptom);
   }
+  final linked = result.linkedMatches;
   return alertFor(
     symptom: result.symptom,
-    frequency: summaryFrequency(result.matches),
-    boxedWarning: result.matches.any((m) => m.boxedWarning),
+    frequency: summaryFrequency(linked),
+    boxedWarning: linked.any((m) => m.boxedWarning),
   );
 }

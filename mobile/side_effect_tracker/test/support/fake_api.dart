@@ -5,6 +5,7 @@ import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/medicine_photo.dart';
+import 'package:side_effect_tracker/models/symptom_causes.dart';
 
 /// Fake ApiClient used in tests instead of the real backend (no internet needed).
 class FakeApiClient extends ApiClient {
@@ -15,6 +16,7 @@ class FakeApiClient extends ApiClient {
     this.suggestions = const ['insulin aspart'],
     this.reportResponse,
     this.photoItems = const [],
+    this.causes,
   });
 
   /// true: behaves as if the server cannot be reached.
@@ -28,6 +30,15 @@ class FakeApiClient extends ApiClient {
   final List<String> suggestions;
   final ReportResponse? reportResponse;
   final List<PhotoMedicine> photoItems;
+
+  /// Answer of symptomCauses(); null = an empty general list.
+  final SymptomCauses? causes;
+
+  /// Requests sent to symptomCauses(): {'symptoms', 'allergies', 'useAi', ...}.
+  final List<Map<String, Object>> causesSeen = [];
+
+  /// The last week sent to weeklySummary().
+  WeekStats? weekSeen;
 
   /// AI permissions received by report(), in order.
   final List<bool> useAiSeen = [];
@@ -57,8 +68,28 @@ class FakeApiClient extends ApiClient {
   @override
   Future<WeekSummary> weeklySummary(WeekStats week,
       {required bool useAi}) async {
+    weekSeen = week;
     if (offline) throw const ApiException('offline');
     return const WeekSummary(text: 'AI text of the week.', usedAi: true);
+  }
+
+  @override
+  Future<SymptomCauses> symptomCauses({
+    required String note,
+    required DateTime noteDate,
+    required List<String> symptoms,
+    required List<String> medicines,
+    List<String> allergies = const [],
+    required bool useAi,
+  }) async {
+    causesSeen.add({
+      'symptoms': symptoms,
+      'medicines': medicines,
+      'allergies': allergies,
+      'useAi': useAi,
+    });
+    if (offline) throw const ApiException('offline');
+    return causes ?? const SymptomCauses(usedAi: false, bySymptom: {});
   }
 
   @override

@@ -11,9 +11,15 @@ String alertReason(SymptomResult result) {
   if (!result.isKnownSideEffect) {
     return 'None of your medicines lists $symptom on its label.';
   }
+  if (!result.isLinkedSideEffect) {
+    final names = result.unlinkedMatches.map((m) => m.drug).join(' and ');
+    return 'The label of $names lists $symptom, but the dates do not fit: you '
+        'were not taking it when the symptom began, so it is not linked to it.';
+  }
 
+  final linked = result.linkedMatches;
   final boxed = [
-    for (final m in result.matches)
+    for (final m in linked)
       if (m.boxedWarning) m.drug,
   ];
   if (boxed.isNotEmpty) {
@@ -21,9 +27,9 @@ String alertReason(SymptomResult result) {
         'warning, the most serious kind of label warning.';
   }
 
-  final frequency = summaryFrequency(result.matches);
+  final frequency = summaryFrequency(linked);
   final drugs = [
-    for (final m in result.matches)
+    for (final m in linked)
       if (m.frequency == frequency) m.drug,
   ].join(' and ');
   return switch (frequency) {

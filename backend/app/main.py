@@ -21,6 +21,7 @@ from app.possible_causes import possible_causes
 from app.report import EmptyNote, make_report
 from app.safety import safety_check
 from app.stock import stock_status
+from app.symptom_causes import put_mentioned_first, symptom_causes
 from app.symptom_drugs import drugs_for_symptom
 from app.turkish import brand_names, fold
 from app.sider import (
@@ -180,6 +181,8 @@ class SummaryDay(BaseModel):
 class WeeklySummaryRequest(BaseModel):
     days: list[SummaryDay] = Field(max_length=7)
     use_ai: bool = False
+    medicines: list[str | Medicine] = Field(default=[], max_length=50, description="the user's medicines "
+                                            "with their type and dates: regular and short-term are kept apart")
 
 
 @app.post("/weekly-summary")
@@ -189,6 +192,8 @@ def week_in_words(request: WeeklySummaryRequest):
     `method` is "gemini" or "plain" (sentences made by code: AI not allowed, not available,
     or its text did not match the facts; `warning` then says which).
     Symptoms that are not side-effect names in the database are ignored.
+    `medicines` (with `type` and dates) adds a sentence that keeps regular and short-term
+    medicines apart; the answer's `medicines` has the same groups.
     """
     names = {name.lower(): name for name in get_side_effect_names()}
     days = [
@@ -196,7 +201,8 @@ def week_in_words(request: WeeklySummaryRequest):
          "symptoms": sorted({names[s.strip().lower()] for s in day.symptoms if s.strip().lower() in names})}
         for day in request.days
     ]
-    return weekly_summary(days, use_ai=request.use_ai, all_symptoms=list(names.values()))
+    return weekly_summary(days, use_ai=request.use_ai, all_symptoms=list(names.values()),
+                          medicines=_medicines(request.medicines))
 
 
 class PhotoRequest(BaseModel):
@@ -230,18 +236,50 @@ def list_side_effects():
 
 @app.get("/side-effects/{symptom}/drugs")
 def symptom_drugs(symptom: str, limit: int = Query(10, ge=1, le=50),
-                  exclude: list[str] = Query(default=[], description="medicines the user already takes")):
+                  exclude: list[str] = Query(default=[], description="medicines the user already takes"),
+                  mentioned: list[str] = Query(default=[], description="medicines written in the note "
+                                               "(note.mentioned_medicines of POST /report): put on top")):
     """Widely used medicines whose label lists this symptom, most reported to the FDA first
     ("Did you forget a medicine?").
 
     Example: /side-effects/Headache/drugs?limit=10&exclude=Parol&exclude=aspirin
     `source` is "openfda", or "labels" when openFDA could not be reached (then sorted by
     label frequency and `reports` is null). 404 if the symptom is not a side-effect name.
+    `mentioned` (repeat it): medicines the user wrote in the note but has not listed; they come
+    first, with `mentioned_in_note: true` and `on_label` (does their label list the symptom).
     """
     result = drugs_for_symptom(symptom, limit=limit, exclude=exclude)
     if result is None:
         raise HTTPException(status_code=404, detail={"message": f"'{symptom}' is not a side-effect name"})
+    if mentioned:
+        result = put_mentioned_first(result, mentioned, limit=limit)
     return result
+
+
+class CausesRequest(BaseModel):
+    note: str = Field(max_length=5000, examples=["Slept 3 hours and my head hurts since Monday."])
+    symptoms: list[str] = Field(max_length=10, examples=[["Headache"]],
+                                description="note.symptoms of POST /report")
+    medicines: list[str | Medicine] = Field(default=[], examples=[["Parol"]])
+    allergies: list[str] = Field(default=[], max_length=30, examples=[["pollen"]])
+    note_date: date | None = Field(default=None, description="day the note was written; default today")
+    use_ai: bool = Field(False, description="true only if the user allowed AI")
+
+
+@app.post("/symptom-causes")
+def possible_causes_of_symptoms(request: CausesRequest):
+    """3 to 5 possible causes for each symptom of a note, in "may / can" language (Student 2).
+
+    `method` is "gemini", or "general" when Gemini is not allowed or not available: then only the
+    general list (GET /possible-causes) is given, with the causes the note supports moved up.
+    Causes the note supports come first; `based_on` has the user's own words ("slept 3 hours").
+    `found_in_note` lists causes that are not medicines (sleep, alcohol, stress, water, ...),
+    `time` the time phrases, `mentioned_medicines` medicines in the note that are not in the list.
+    A medicine whose dates do not fit the symptom (a short course that ended long before) is never
+    named as a cause. Not a diagnosis.
+    """
+    return symptom_causes(request.note, request.symptoms, medicines=_medicines(request.medicines),
+                          allergies=request.allergies, note_date=request.note_date, use_ai=request.use_ai)
 
 
 @app.get("/possible-causes")

@@ -3,7 +3,8 @@ import 'package:side_effect_tracker/logic/risk_level.dart';
 import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/utils/risk_style.dart';
 
-/// Symptoms per day. The bar colour is the risk level of the day; the icon says the same.
+/// Different symptoms per day. The number counts symptoms, not notes: a symptom written in two
+/// notes of one day counts once. The bar colour is the risk level of the day; the icon says the same.
 /// A day without a checked note shows "–", so it is not confused with 0 symptoms.
 class SymptomsPerDayChart extends StatelessWidget {
   const SymptomsPerDayChart({super.key, required this.days});
@@ -22,6 +23,13 @@ class SymptomsPerDayChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          'The number above each bar is how many different symptoms you '
+          'wrote about that day. It is not the number of notes.',
+          key: const Key('symptomChartCaption'),
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -97,8 +105,12 @@ class SymptomsPerDayChart extends StatelessWidget {
   String _details(DayStats day) {
     final date = shortDate(day.date);
     if (day.checkedNotes == 0) return '$date: no checked note';
-    if (day.symptoms.isEmpty) return '$date: no symptoms';
-    return '$date: ${day.symptoms.join(', ')}. ${day.risk.label} risk';
+    final notes =
+        day.checkedNotes == 1 ? '1 note' : '${day.checkedNotes} notes';
+    if (day.symptoms.isEmpty) return '$date: no symptoms in $notes';
+    final count = day.symptoms.length;
+    return '$date: $count ${count == 1 ? 'symptom' : 'different symptoms'} '
+        'in $notes: ${day.symptoms.join(', ')}. ${day.risk.label} risk';
   }
 }
 
