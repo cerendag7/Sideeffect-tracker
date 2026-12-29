@@ -19,6 +19,7 @@ import 'package:side_effect_tracker/utils/date_format.dart';
 import 'package:side_effect_tracker/widgets/ai_consent.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
+import 'package:side_effect_tracker/widgets/forgotten_medicine_view.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/highlighted_note.dart';
 import 'package:side_effect_tracker/widgets/possible_causes_view.dart';
@@ -369,6 +370,14 @@ class _ReportResult extends StatelessWidget {
             entry: entry,
             symptoms: [for (final r in report.results) r.symptom],
             medicines: medicines,
+          ),
+        if (report.results.isNotEmpty)
+          ForgottenMedicineView(
+            api: api,
+            symptoms: [for (final r in report.results) r.symptom],
+            medicines: medicines,
+            mentioned: [for (final m in note.mentionedMedicines) m.query],
+            onAdd: onAddMedicine,
           ),
         if (note.unmatched.isNotEmpty)
           Padding(

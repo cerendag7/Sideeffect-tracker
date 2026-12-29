@@ -11,6 +11,7 @@ import 'package:side_effect_tracker/models/medicine_photo.dart';
 import 'package:side_effect_tracker/models/safety_models.dart';
 import 'package:side_effect_tracker/models/stock_models.dart';
 import 'package:side_effect_tracker/models/symptom_causes.dart';
+import 'package:side_effect_tracker/models/symptom_drugs.dart';
 
 /// The only class that talks to the backend. Screens know nothing about HTTP;
 /// they call its methods and get errors as an ApiException.
@@ -140,6 +141,32 @@ class ApiClient {
       const Duration(seconds: 40),
     );
     return SymptomCauses.fromJson(_decode(response));
+  }
+
+  /// "Did you forget a medicine?": medicines whose label lists the symptom
+  /// (GET /side-effects/{symptom}/drugs). [exclude] are the medicines the user
+  /// already takes; [mentioned] are the ones written in the note (they come first).
+  Future<SymptomDrugs> symptomDrugs(
+    String symptom, {
+    int limit = 10,
+    List<String> exclude = const [],
+    List<String> mentioned = const [],
+  }) async {
+    final uri = Uri.parse('$baseUrl/side-effects/${Uri.encodeComponent(symptom)}/drugs')
+        .replace(queryParameters: {
+      'limit': '$limit',
+      if (exclude.isNotEmpty) 'exclude': exclude,
+      if (mentioned.isNotEmpty) 'mentioned': mentioned,
+    });
+    final response = await _send(
+      () => _client.get(uri),
+      const Duration(seconds: 30),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(_detailMessage(response) ??
+          'Server error (${response.statusCode}).');
+    }
+    return SymptomDrugs.fromJson(_decode(response));
   }
 
   /// Interaction, double medicine, allergy and disease warnings (POST /safety).
