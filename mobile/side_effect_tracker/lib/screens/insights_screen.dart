@@ -95,7 +95,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _busy = 'Checking...';
       _error = null;
     });
-    final medicines = await _medicines.loadMedicines();
+    final medicines = await _medicines.loadAll();
     String? error;
     if (medicines.isEmpty) {
       error = 'Add at least one medicine first (Medicines tab).';

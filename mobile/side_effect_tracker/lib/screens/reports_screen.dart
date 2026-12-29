@@ -26,9 +26,10 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   String? _busy; // "doctor" or "card" while a PDF is being made.
   String? _error;
+  ReportParts _parts = const ReportParts(); // "What goes into the report?"
 
   Future<void> _makeDoctorPdf() async {
-    final medicines = await MedicineStorage().loadMedicines();
+    final medicines = await MedicineStorage().loadAll(); // with type and dates
     if (medicines.isEmpty) {
       setState(() => _error = 'Add at least one medicine first (Medicines tab).');
       return;
@@ -40,6 +41,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       medicines: medicines,
       entries: entries,
       records: records,
+      parts: _parts,
     );
     await _run('doctor', () => widget.api.doctorReportPdf(body),
         'sidetrace-doctor-report.pdf');
@@ -92,6 +94,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 'ones are known side effects, safety warnings and your diary. '
                 'Your notes go to the server only to make the PDF; nothing '
                 'is stored there.',
+            above: _PartsChooser(
+              parts: _parts,
+              onChanged: (parts) => setState(() => _parts = parts),
+            ),
             button: FilledButton.icon(
               key: const Key('doctorPdfButton'),
               onPressed: _busy == null ? _makeDoctorPdf : null,
@@ -162,6 +168,7 @@ class _ToolCard extends StatelessWidget {
     required this.text,
     required this.button,
     this.extra,
+    this.above,
   });
 
   final IconData icon;
@@ -169,6 +176,9 @@ class _ToolCard extends StatelessWidget {
   final String text;
   final Widget button;
   final Widget? extra;
+
+  /// Shown between the text and the button.
+  final Widget? above;
 
   @override
   Widget build(BuildContext context) {
@@ -190,12 +200,64 @@ class _ToolCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(text),
+            if (above != null) ...[
+              const SizedBox(height: 12),
+              above!,
+            ],
             const SizedBox(height: 12),
             button,
             if (extra != null) extra!,
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "What goes into the report?": one chip for each part of the doctor's PDF.
+class _PartsChooser extends StatelessWidget {
+  const _PartsChooser({required this.parts, required this.onChanged});
+
+  final ReportParts parts;
+  final ValueChanged<ReportParts> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(String key, String label, bool selected,
+        ValueChanged<bool>? onSelected) {
+      return FilterChip(
+        key: Key('part_$key'),
+        label: Text(label),
+        selected: selected,
+        onSelected: onSelected,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('What goes into the report?',
+            style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          children: [
+            chip('patient', 'About me', parts.patient,
+                (v) => onChanged(parts.copyWith(patient: v))),
+            chip('medicines', 'Medicines', parts.medicines,
+                (v) => onChanged(parts.copyWith(medicines: v))),
+            chip('side_effects', 'Side effects', parts.sideEffects,
+                (v) => onChanged(parts.copyWith(sideEffects: v))),
+            chip('safety', 'Safety warnings', parts.safety,
+                (v) => onChanged(parts.copyWith(safety: v))),
+            chip('diary', 'Diary', parts.diary,
+                (v) => onChanged(parts.copyWith(diary: v))),
+            // The text of the notes only makes sense when the diary is in.
+            chip('diary_notes', 'Note texts', parts.diary && parts.diaryNotes,
+                parts.diary ? (v) => onChanged(parts.copyWith(diaryNotes: v)) : null),
+          ],
+        ),
+      ],
     );
   }
 }

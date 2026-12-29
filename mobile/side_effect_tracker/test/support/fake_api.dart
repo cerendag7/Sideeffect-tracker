@@ -43,6 +43,9 @@ class FakeApiClient extends ApiClient {
   /// AI permissions received by report(), in order.
   final List<bool> useAiSeen = [];
 
+  /// The medicines (names or Medicine objects) of each report() call.
+  final List<List<Object>> medicinesSeen = [];
+
   @override
   Future<DrugLookup> lookupDrug(String name) async {
     if (offline) throw const ApiException('offline');
@@ -56,11 +59,12 @@ class FakeApiClient extends ApiClient {
 
   @override
   Future<ReportResponse> report({
-    required List<String> medicines,
+    required List<Object> medicines,
     required String note,
     bool useAi = false,
   }) async {
     useAiSeen.add(useAi);
+    medicinesSeen.add(medicines);
     if (offline) throw const ApiException('offline');
     return reportResponse ?? (throw const ApiException('no fake report'));
   }

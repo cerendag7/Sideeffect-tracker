@@ -6,6 +6,7 @@ class SafetyReport {
     required this.doubles,
     required this.allergyAlerts,
     required this.conditionAlerts,
+    this.pregnancyAlerts = const [],
     required this.unknownMedicines,
     required this.unrecognizedAllergies,
     required this.unrecognizedConditions,
@@ -28,6 +29,8 @@ class SafetyReport {
       allergyAlerts: maps('allergy_alerts').map(AllergyAlert.fromJson).toList(),
       conditionAlerts:
           maps('condition_alerts').map(ConditionAlert.fromJson).toList(),
+      pregnancyAlerts:
+          maps('pregnancy_alerts').map(PregnancyAlert.fromJson).toList(),
       unknownMedicines: [
         for (final m in maps('unknown_medicines')) m['query'] as String? ?? '',
       ],
@@ -41,6 +44,9 @@ class SafetyReport {
   final List<DoubleAlert> doubles;
   final List<AllergyAlert> allergyAlerts;
   final List<ConditionAlert> conditionAlerts;
+
+  /// Medicines to avoid or ask the doctor about in pregnancy or breastfeeding.
+  final List<PregnancyAlert> pregnancyAlerts;
   final List<String> unknownMedicines;
   final List<String> unrecognizedAllergies;
   final List<String> unrecognizedConditions;
@@ -51,7 +57,8 @@ class SafetyReport {
       interactions.isEmpty &&
       doubles.isEmpty &&
       allergyAlerts.isEmpty &&
-      conditionAlerts.isEmpty;
+      conditionAlerts.isEmpty &&
+      pregnancyAlerts.isEmpty;
 }
 
 /// Two medicines whose labels mention each other.
@@ -142,5 +149,38 @@ class ConditionAlert {
   final String condition;
   final String drug;
   final String severity;
+  final List<String> evidence;
+}
+
+/// A medicine that needs care in pregnancy or while breastfeeding (`pregnancy_alerts`).
+/// Severity: contraindicated (do not use) > boxed_warning > warning > info (ask your doctor).
+class PregnancyAlert {
+  const PregnancyAlert({
+    required this.status,
+    required this.drug,
+    required this.severity,
+    required this.message,
+    required this.evidence,
+  });
+
+  factory PregnancyAlert.fromJson(Map<String, dynamic> json) {
+    return PregnancyAlert(
+      status: json['status'] as String? ?? 'pregnant',
+      drug: json['drug'] as String? ?? '',
+      severity: json['severity'] as String? ?? 'warning',
+      message: json['message'] as String? ?? '',
+      evidence: [
+        for (final e in (json['evidence'] as List<dynamic>?) ?? const []) '$e',
+      ],
+    );
+  }
+
+  /// "pregnant" or "breastfeeding".
+  final String status;
+  final String drug;
+  final String severity;
+  final String message;
+
+  /// Sentences from the drug label: they show why the warning exists.
   final List<String> evidence;
 }

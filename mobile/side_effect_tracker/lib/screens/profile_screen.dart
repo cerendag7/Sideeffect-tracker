@@ -23,6 +23,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _contactPhone =
       TextEditingController(text: appProfile.contactPhone);
   late String _ageGroup = appProfile.ageGroup;
+  late bool _pregnant = appProfile.pregnant;
+  late bool _breastfeeding = appProfile.breastfeeding;
 
   @override
   void dispose() {
@@ -45,6 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       bloodType: _bloodType.text,
       contactName: _contactName.text,
       contactPhone: _contactPhone.text,
+      pregnant: _pregnant,
+      breastfeeding: _breastfeeding,
     );
     messenger.showSnackBar(const SnackBar(content: Text('Profile saved.')));
   }
@@ -107,7 +111,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 16),
+          SwitchListTile(
+            key: const Key('profilePregnant'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('I am pregnant'),
+            subtitle: const Text('The Safety check looks for medicines to avoid.'),
+            value: _pregnant,
+            onChanged: (value) => setState(() => _pregnant = value),
+          ),
+          SwitchListTile(
+            key: const Key('profileBreastfeeding'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('I am breastfeeding'),
+            value: _breastfeeding,
+            onChanged: (value) => setState(() => _breastfeeding = value),
+          ),
+          const SizedBox(height: 8),
           TextField(
             key: const Key('profileBloodType'),
             controller: _bloodType,

@@ -76,7 +76,7 @@ class _LiveReportViewState extends State<LiveReportView> {
     });
 
     // Read from the device each time: medicines or notes may have changed meanwhile.
-    final medicines = await _medicineStorage.loadMedicines();
+    final medicines = await _medicineStorage.loadAll(); // with type and dates
     final entries = await _diaryStorage.loadEntries();
     if (!mounted) return;
 
@@ -106,7 +106,7 @@ class _LiveReportViewState extends State<LiveReportView> {
         _loading = false;
         _report = report;
         _entry = entry;
-        _medicines = medicines;
+        _medicines = [for (final m in medicines) m.name];
       });
     } on ApiException catch (e) {
       if (!mounted) return;

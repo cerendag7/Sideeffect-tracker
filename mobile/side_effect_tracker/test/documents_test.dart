@@ -184,7 +184,10 @@ void main() {
     await tester.tap(find.byKey(const Key('doctorPdfButton')));
     await tester.pumpAndSettle();
 
-    expect(api.doctorBody?['medicines'], ['warfarin']);
+    // Saved medicines go as objects with their type (a plain name is a regular one).
+    expect(api.doctorBody?['medicines'], [
+      {'name': 'warfarin', 'type': 'regular'},
+    ]);
     expect(share.shown, ['sidetrace-doctor-report.pdf']);
   });
 

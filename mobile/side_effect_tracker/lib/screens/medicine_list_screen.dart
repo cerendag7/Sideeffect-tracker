@@ -3,11 +3,13 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/medicine_store.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
+import 'package:side_effect_tracker/models/medicine.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
 import 'package:side_effect_tracker/screens/stock_screen.dart';
 import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/empty_state.dart';
+import 'package:side_effect_tracker/widgets/medicine_duration.dart';
 import 'package:side_effect_tracker/widgets/medicine_photo_button.dart';
 
 /// Screen to enter, add and delete medicines.
@@ -34,6 +36,22 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   /// true while asking the backend: the button is off, so nothing is added twice.
   bool _checking = false;
 
+  /// How each saved medicine is taken: normalised name -> medicine.
+  final Map<String, Medicine> _info = {};
+
+  // "How long will you take it?" (the choice for the next medicine to add).
+  String _type = Medicine.regular;
+  DateTime _start = _today();
+  DateTime _end = _inDays(7);
+
+  static DateTime _today() => _inDays(0);
+
+  /// Calendar days from today (no shift when the clocks change).
+  static DateTime _inDays(int days) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + days);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -47,12 +65,13 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   }
 
   Future<void> _loadMedicines() async {
-    final saved = await _storage.loadMedicines();
+    final saved = await _storage.loadAll();
     if (!mounted) return; // Screen closed before reading finished: do not call setState.
     setState(() {
       // Uses add(), so the same rules (empty name, duplicate) apply when loading.
-      for (final name in saved) {
-        _store.add(name);
+      for (final medicine in saved) {
+        _store.add(medicine.name);
+        _info[MedicineStore.normalize(medicine.name)] = medicine;
       }
     });
   }
@@ -71,6 +90,14 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     if (_store.contains(typed)) {
       setState(() {
         _errorText = 'This medicine is already in the list.';
+        _suggestions = [];
+      });
+      return;
+    }
+
+    if (_type == Medicine.setDays && _end.isBefore(_start)) {
+      setState(() {
+        _errorText = 'The last day must not be before the first day.';
         _suggestions = [];
       });
       return;
@@ -121,10 +148,35 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       }
     });
     if (result == AddMedicineResult.added) {
-      _storage.saveMedicines(_store.medicines); // Save on the device.
+      _info[MedicineStore.normalize(name)] = _chosen(name);
+      setState(_resetDuration);
+      _save(); // Save on the device.
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(notice)));
     }
+  }
+
+  /// The medicine with the "How long will you take it?" answer.
+  Medicine _chosen(String name) => switch (_type) {
+        Medicine.untilBetter =>
+          Medicine(name: name, type: _type, startDate: _start),
+        Medicine.setDays =>
+          Medicine(name: name, type: _type, startDate: _start, endDate: _end),
+        _ => Medicine(name: name),
+      };
+
+  void _resetDuration() {
+    _type = Medicine.regular;
+    _start = _today();
+    _end = _inDays(7);
+  }
+
+  /// Saves the list with type and dates.
+  void _save() {
+    _storage.saveAll([
+      for (final name in _store.medicines)
+        _info[MedicineStore.normalize(name)] ?? Medicine(name: name),
+    ]);
   }
 
   /// Tapping a suggestion fills the box and adds it.
@@ -140,7 +192,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
         if (_store.add(name) == AddMedicineResult.added) name,
     ];
     setState(() {});
-    _storage.saveMedicines(_store.medicines);
+    _save();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(added.isEmpty
           ? 'Already in the list.'
@@ -149,8 +201,11 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   }
 
   void _removeMedicine(String name) {
-    setState(() => _store.remove(name));
-    _storage.saveMedicines(_store.medicines); // Update the saved list too.
+    setState(() {
+      _store.remove(name);
+      _info.remove(MedicineStore.normalize(name));
+    });
+    _save(); // Update the saved list too.
   }
 
   @override
@@ -235,6 +290,21 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: MedicineDuration(
+              type: _type,
+              start: _start,
+              end: _end,
+              onType: (value) => setState(() => _type = value),
+              onStart: (date) => setState(() {
+                _start = date;
+                // The last day cannot be before the first day.
+                if (_end.isBefore(date)) _end = date;
+              }),
+              onEnd: (date) => setState(() => _end = date),
+            ),
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: Padding(
@@ -265,19 +335,32 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
             ),
           Expanded(
             child: medicines.isEmpty
-                ? const EmptyState(
-                    icon: Icons.medication_outlined,
-                    title: 'No medicines yet',
-                    message: 'Type a medicine name above, or take a photo '
-                        'of the box. Add one to get started.',
+                // Scrolls if the screen is small (or the keyboard is open) instead of overflowing.
+                ? LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box.maxHeight),
+                        child: const EmptyState(
+                          icon: Icons.medication_outlined,
+                          title: 'No medicines yet',
+                          message: 'Type a medicine name above, or take a photo '
+                              'of the box. Add one to get started.',
+                        ),
+                      ),
+                    ),
                   )
                 : ListView.builder(
                     itemCount: medicines.length,
                     itemBuilder: (context, index) {
                       final name = medicines[index];
+                      final how = _info[MedicineStore.normalize(name)];
                       return ListTile(
                         leading: const Icon(Icons.medication),
                         title: Text(name),
+                        // Only short courses show a line; regular medicines stay quiet.
+                        subtitle: how == null || how.isRegular
+                            ? null
+                            : Text(how.description),
                         trailing: IconButton(
                           tooltip: 'Delete $name',
                           icon: const Icon(Icons.delete_outline),
