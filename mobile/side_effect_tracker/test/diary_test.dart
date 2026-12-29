@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +37,10 @@ void main() {
 
   testWidgets('Saved notes come back when the app starts again',
       (tester) async {
-    // "Önceki oturumda" kaydedilmiş bir not varmış gibi başlat.
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    // "Ã–nceki oturumda" kaydedilmiÅŸ bir not varmÄ±ÅŸ gibi baÅŸlat.
     final saved = DiaryEntry(
       text: 'Slept badly',
       createdAt: DateTime(2026, 12, 4, 22, 10),
@@ -53,7 +56,7 @@ void main() {
     expect(find.text('Slept badly'), findsOneWidget);
     expect(find.text('04.12.2026 22:10'), findsOneWidget);
 
-    // Yeni not kaydet -> listede ve cihaz deposunda görünmeli.
+    // Yeni not kaydet -> listede ve cihaz deposunda gÃ¶rÃ¼nmeli.
     await tester.enterText(find.byKey(const Key('diaryInput')), 'Mild nausea');
     await tester.tap(find.byKey(const Key('saveNoteButton')));
     await tester.pumpAndSettle();
@@ -64,6 +67,9 @@ void main() {
   });
 
   testWidgets('A note can be deleted and stays deleted', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final saved = DiaryEntry(
       text: 'Slept badly',
       createdAt: DateTime(2026, 12, 4, 22, 10),
@@ -77,8 +83,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Slept badly'), findsOneWidget);
 
-    // Sil -> listeden kaybolur. (Ekran mood ve hızlı butonlarla uzadı:
-    // silme simgesi önce görünür alana kaydırılır.)
+    // Sil -> listeden kaybolur. (Ekran mood ve hÄ±zlÄ± butonlarla uzadÄ±:
+    // silme simgesi Ã¶nce gÃ¶rÃ¼nÃ¼r alana kaydÄ±rÄ±lÄ±r.)
     await tester.ensureVisible(find.byTooltip('Delete note'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete note'));
@@ -86,8 +92,9 @@ void main() {
     expect(find.text('Slept badly'), findsNothing);
     expect(find.text('No notes yet.'), findsOneWidget);
 
-    // Cihazdaki kayıt da silinmiş olmalı.
+    // Cihazdaki kayÄ±t da silinmiÅŸ olmalÄ±.
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList(DiaryStorage.storageKey), isEmpty);
   });
 }
+

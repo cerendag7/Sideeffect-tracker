@@ -7,17 +7,16 @@ import 'package:side_effect_tracker/data/medicine_storage.dart';
 import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/models/check_record.dart';
-import 'package:side_effect_tracker/screens/help_screen.dart';
-import 'package:side_effect_tracker/screens/reports_screen.dart';
 import 'package:side_effect_tracker/screens/safety_screen.dart';
-import 'package:side_effect_tracker/screens/settings_screen.dart';
-import 'package:side_effect_tracker/utils/risk_style.dart';
-import 'package:side_effect_tracker/widgets/emergency_button.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 import 'package:side_effect_tracker/widgets/empty_state.dart';
+import 'package:side_effect_tracker/widgets/illustrations.dart';
 import 'package:side_effect_tracker/widgets/mood_picker.dart';
+import 'package:side_effect_tracker/widgets/page_header.dart';
+import 'package:side_effect_tracker/widgets/picture_tile.dart';
 import 'package:side_effect_tracker/widgets/water_tracker.dart';
 
-/// Home: greeting, mood of the day, water tracker, a short summary and quick buttons.
+/// Home: greeting, one main card (mood + write a note) and four picture tiles.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -26,7 +25,7 @@ class HomeScreen extends StatefulWidget {
     this.api,
   });
 
-  /// Needed for the Safety check button; without it the button is hidden.
+  /// Needed for the Safety check tile; without it the tile is hidden.
   final ApiClient? api;
 
   /// Fires each time the Home tab is opened: notes or results may have changed.
@@ -91,112 +90,82 @@ class _HomeScreenState extends State<HomeScreen> {
         : hour < 18
             ? 'Good afternoon'
             : 'Good evening';
-    final name = appProfile.name;
-    return name.isEmpty ? part : '$part, $name';
+    return part;
   }
+
+  void _open(Widget screen) => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => screen),
+      );
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
     final last = _lastCheck;
+    final api = widget.api;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SideTrace'),
-        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
-      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
           ListenableBuilder(
             listenable: appProfile,
-            builder: (context, _) =>
-                Text(_greeting(), style: textTheme.headlineSmall),
+            builder: (context, _) {
+              final name = appProfile.name;
+              return PageHeader(
+                overline: name.isEmpty ? null : _greeting(),
+                title: name.isEmpty ? _greeting() : name,
+                subtitle: _notesToday == 0
+                    ? 'You have not written a note today.'
+                    : _notesToday == 1
+                        ? 'You wrote 1 note today.'
+                        : 'You wrote $_notesToday notes today.',
+                child: const _TodayCard(),
+              );
+            },
           ),
-          const SizedBox(height: 16),
-          _HomeCard(
-            title: 'How do you feel today?',
-            child: const MoodPicker(),
-          ),
-          _HomeCard(
-            title: 'Water',
-            order: 1,
-            child: const WaterTracker(),
-          ),
-          _HomeCard(
-            title: 'Today',
-            order: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Medicines in your list: $_medicineCount'),
-                const SizedBox(height: 4),
-                Text('Diary notes today: $_notesToday'),
-                const SizedBox(height: 8),
-                if (last == null)
-                  const Text('No note has been checked yet.')
-                else
-                  Row(
-                    children: [
-                      Icon(riskIcon(last.risk),
-                          color: riskColor(last.risk, colors)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text('Last check: ${last.risk.label} risk'),
-                      ),
-                    ],
-                  ),
-              ],
+          FadeSlideIn(
+            child: TileRow(
+              left: PictureTile(
+                key: const Key('homeOpenReport'),
+                picture: RiskGauge(level: last?.risk),
+                title: last == null ? 'No result yet' : '${last.risk.label} risk',
+                subtitle: 'My last result',
+                onTap: () => openTabRequest.value = tabReport,
+              ),
+              right: const WaterTracker(),
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                key: const Key('homeWriteNote'),
-                onPressed: () => openTabRequest.value = tabDiary,
-                icon: const Icon(Icons.edit_note),
-                label: const Text('Write a diary note'),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 100),
+            child: TileRow(
+              left: PictureTile(
+                key: const Key('homeOpenMedicines'),
+                picture: const CapsuleArt(),
+                title: _medicineCount == 1
+                    ? '1 medicine'
+                    : '$_medicineCount medicines',
+                subtitle: 'In my list',
+                onTap: () => openTabRequest.value = tabMedicines,
               ),
-              OutlinedButton.icon(
-                key: const Key('homeOpenReport'),
-                onPressed: () => openTabRequest.value = tabReport,
-                icon: const Icon(Icons.assignment_outlined),
-                label: const Text('Open my report'),
-              ),
-              if (widget.api != null)
-                OutlinedButton.icon(
-                  key: const Key('homeOpenReports'),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => ReportsScreen(api: widget.api!),
+              right: api == null
+                  ? const SizedBox.shrink()
+                  : PictureTile(
+                      key: const Key('homeOpenSafety'),
+                      picture: const ShieldArt(),
+                      title: 'Safety check',
+                      subtitle: 'Safe together?',
+                      onTap: () => _open(SafetyScreen(api: api)),
                     ),
-                  ),
-                  icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('Reports & tools'),
-                ),
-              if (widget.api != null)
-                OutlinedButton.icon(
-                  key: const Key('homeOpenSafety'),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => SafetyScreen(api: widget.api!),
-                    ),
-                  ),
-                  icon: const Icon(Icons.health_and_safety_outlined),
-                  label: const Text('Safety check'),
-                ),
-            ],
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Educational prototype, not medical advice. In an emergency call 112.',
-            style: textTheme.bodySmall,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Text(
+              'Educational prototype, not medical advice. In an emergency call 112.',
+              textAlign: TextAlign.center,
+              style: textTheme.bodySmall,
+            ),
           ),
         ],
       ),
@@ -204,37 +173,29 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _HomeCard extends StatelessWidget {
-  const _HomeCard({required this.title, required this.child, this.order = 0});
-
-  final String title;
-  final Widget child;
-
-  /// 0, 1, 2...: the cards appear one after the other.
-  final int order;
+/// The card on the header: choose a mood, then write a note.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard();
 
   @override
   Widget build(BuildContext context) {
-    return FadeSlideIn(
-      delay: Duration(milliseconds: 120 * order),
-      child: _card(context),
-    );
-  }
-
-  Widget _card(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            child,
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'How do you feel today?',
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-      ),
+        const SizedBox(height: 14),
+        const MoodPicker(),
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const Key('homeWriteNote'),
+          style: AppTheme.mainButton,
+          onPressed: () => openTabRequest.value = tabDiary,
+          child: const Text('Write a diary note'),
+        ),
+      ],
     );
   }
 }

@@ -92,13 +92,16 @@ void main() {
   testWidgets('Report shows sample data label and scenario alerts',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const SideEffectTrackerApp());
 
     await tester.tap(find.text('Report'));
     await tester.pumpAndSettle();
 
-    // Rapor ekranı "Live" ile açılır; örnek veri için "Sample" seçilir.
-    await tester.tap(find.text('Sample'));
+    // Rapor ekranı gerçek raporla açılır; örnek veri ayrı bir düğmeyle açılır.
+    await tester.tap(find.byKey(const Key('showSampleButton')));
     await tester.pumpAndSettle();
 
     // Örnek veri olduğu ekranda yazıyor.

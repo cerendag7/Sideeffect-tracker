@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Local emergency number (Turkey, Cyprus and the EU).
@@ -42,19 +43,29 @@ Future<void> confirmAndDialEmergency(BuildContext context) async {
   }
 }
 
-/// Small red phone button for the top bar of every main screen.
+/// Small red "112" button for the top bar of every main screen.
 class EmergencyButton extends StatelessWidget {
   const EmergencyButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: 'Call 112',
-      icon: Icon(
-        Icons.local_phone,
-        color: Theme.of(context).colorScheme.error,
+    // White pill with red text: readable on the navy, the red and the light background.
+    return Tooltip(
+      message: 'Call $emergencyNumber',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFFC2261D),
+            minimumSize: const Size(48, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+          ),
+          onPressed: () => confirmAndDialEmergency(context),
+          icon: const Icon(Icons.local_phone, size: 18),
+          label: const Text(emergencyNumber),
+        ),
       ),
-      onPressed: () => confirmAndDialEmergency(context),
     );
   }
 }
@@ -65,12 +76,11 @@ class CallEmergencyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final error = Theme.of(context).colorScheme.error;
-    return OutlinedButton.icon(
+    return FilledButton.icon(
+      style: AppTheme.emergencyButton,
       onPressed: () => confirmAndDialEmergency(context),
-      icon: Icon(Icons.local_phone, color: error),
-      label: Text('Call 112', style: TextStyle(color: error)),
-      style: OutlinedButton.styleFrom(side: BorderSide(color: error)),
+      icon: const Icon(Icons.local_phone),
+      label: const Text('Call 112'),
     );
   }
 }

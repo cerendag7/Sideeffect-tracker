@@ -7,6 +7,7 @@ import 'package:side_effect_tracker/logic/user_profile.dart';
 import 'package:side_effect_tracker/screens/home_shell.dart';
 import 'package:side_effect_tracker/screens/lock_screen.dart';
 import 'package:side_effect_tracker/screens/onboarding_screen.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 
 /// Uygulamanın kök widget'ı: SideTrace başlığı, açık/koyu tema, yazı boyutu,
 /// ilk açılış (karşılama + uyarı) ve ana iskelet.
@@ -29,9 +30,6 @@ class SideEffectTrackerApp extends StatefulWidget {
 
 class _SideEffectTrackerAppState extends State<SideEffectTrackerApp>
     with WidgetsBindingObserver {
-  /// SideTrace brand colour (blue-green).
-  static const Color _brand = Color(0xFF0B7A75);
-
   @override
   void initState() {
     super.initState();
@@ -56,14 +54,6 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp>
     if (state == AppLifecycleState.resumed) appLock.onResumed(DateTime.now());
   }
 
-  ThemeData _theme(Brightness brightness) => ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _brand,
-          brightness: brightness,
-        ),
-      );
-
   /// Which screen opens: nothing yet (loading), the welcome screens, or the main app.
   Widget _home() {
     if (!widget.requireOnboarding) return HomeShell(api: widget.api);
@@ -84,8 +74,8 @@ class _SideEffectTrackerAppState extends State<SideEffectTrackerApp>
       builder: (context, _) => MaterialApp(
         title: 'SideTrace',
         debugShowCheckedModeBanner: false,
-        theme: _theme(Brightness.light),
-        darkTheme: _theme(Brightness.dark),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
         themeMode: appSettings.themeMode,
         builder: (context, child) {
           // Telefonun kendi yazı boyutu ayarı ile bizim seçimimiz çarpılır.

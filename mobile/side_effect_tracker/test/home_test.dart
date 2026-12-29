@@ -54,7 +54,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Good morning, Arif'), findsOneWidget);
+    expect(find.text('Good morning'), findsOneWidget);
+    expect(find.text('Arif'), findsOneWidget);
     expect(find.text('0 / 8 glasses'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('waterAdd')));
@@ -75,13 +76,26 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: DailyDiaryScreen()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ActionChip, '🤕 Headache'));
+    await tester.tap(find.widgetWithText(ActionChip, 'Headache'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(ActionChip, '🤢 Nausea'));
+    await tester.tap(find.widgetWithText(ActionChip, 'Nausea'));
     await tester.pump();
 
     final field = tester.widget<TextField>(find.byKey(const Key('diaryInput')));
     expect(field.controller!.text, 'I have a headache. I feel nauseous.');
+  });
+
+  testWidgets('The side menu opens Insights', (tester) async {
+    await tester.pumpWidget(SideEffectTrackerApp(api: FakeApiClient()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('openMenuButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('menuCall112')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('menuInsights')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your week'), findsOneWidget);
   });
 
   testWidgets('The bottom menu has a Home tab with the water tracker',

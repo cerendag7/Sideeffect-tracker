@@ -13,6 +13,8 @@ import 'package:side_effect_tracker/logic/risk_level.dart';
 import 'package:side_effect_tracker/logic/week_stats.dart';
 import 'package:side_effect_tracker/models/api_models.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
+import 'package:side_effect_tracker/screens/help_screen.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
 import 'package:side_effect_tracker/widgets/ai_consent.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
@@ -21,6 +23,7 @@ import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/highlighted_note.dart';
 import 'package:side_effect_tracker/widgets/possible_causes_view.dart';
 import 'package:side_effect_tracker/widgets/risk_indicator.dart';
+import 'package:side_effect_tracker/widgets/page_header.dart';
 import 'package:side_effect_tracker/widgets/serious_tag.dart';
 import 'package:side_effect_tracker/widgets/tell_contact_button.dart';
 import 'package:side_effect_tracker/widgets/why_this_alert.dart';
@@ -133,64 +136,112 @@ class _LiveReportViewState extends State<LiveReportView> {
     ));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+  /// Emergency words the app found that the backend did not report.
+  List<RedFlagHit> get _missedFlags {
     final report = _report;
     final entry = _entry;
+    if (report == null || entry == null) return _localFlags;
+    final names = missedRedFlags(entry.text, report);
+    return [
+      for (final hit in _localFlags)
+        if (names.contains(hit.flag)) hit,
+    ];
+  }
+
+  /// null: nothing was checked yet.
+  RiskLevel? get _risk {
+    final report = _report;
+    if (report == null) return _localFlags.isEmpty ? null : RiskLevel.high;
+    return overallRisk([
+      if (_missedFlags.isNotEmpty) AlertLevel.urgent,
+      for (final r in report.results) alertForResult(r).level,
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final report = _report;
+    final entry = _entry;
+    final risk = _risk;
+    final urgent = risk == RiskLevel.high;
+    final missed = _missedFlags;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Checks your latest diary note against your medicines, '
-          'using the backend.',
-          style: textTheme.bodyMedium,
+        PageHeader(
+          urgent: urgent,
+          actions: const [HelpButton()],
+          title: risk == null
+              ? 'My report'
+              : risk == RiskLevel.none
+                  ? 'No alerts'
+                  : '${risk.label} risk',
+          subtitle: risk == null
+              ? 'Compares your latest note with your medicines.'
+              : riskMessage(risk),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // In an emergency the help buttons come before everything else.
+              if (urgent) ...[
+                const CallEmergencyButton(),
+                const SizedBox(height: 8),
+                TellContactButton(
+                  symptoms: {
+                    for (final flag in missed) flag.flag,
+                    if (report != null)
+                      for (final r in report.results)
+                        if (alertForResult(r).level == AlertLevel.urgent)
+                          r.symptom,
+                  }.toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
+              FilledButton(
+                key: const Key('checkNoteButton'),
+                // Coral only if it is the main thing to do.
+                style: urgent ? null : AppTheme.mainButton,
+                onPressed: _loading ? null : _check,
+                child: const Text('Check my latest note'),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        const AiConsentCard(),
-        FilledButton.icon(
-          key: const Key('checkNoteButton'),
-          onPressed: _loading ? null : _check,
-          icon: const Icon(Icons.fact_check_outlined),
-          label: const Text('Check my latest note'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const AiConsentCard(),
+              if (_loading) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 4),
+                const Text('Checking... this can take a few seconds.'),
+              ],
+              if (_error != null)
+                Card(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(_error!),
+                  ),
+                ),
+              if (report == null && _localFlags.isNotEmpty)
+                _LocalRedFlags(hits: _localFlags),
+              if (report != null && entry != null)
+                _ReportResult(
+                  report: report,
+                  entry: entry,
+                  localFlags: _localFlags,
+                  missedFlags: missed,
+                  api: widget.api,
+                  medicines: _medicines,
+                  onAddMedicine: _addMentioned,
+                ),
+            ],
+          ),
         ),
-        if (_loading) ...[
-          const SizedBox(height: 12),
-          const LinearProgressIndicator(),
-          const SizedBox(height: 4),
-          const Text('Checking... this can take a few seconds.'),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Card(
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(_error!),
-            ),
-          ),
-        ],
-        if (report == null && _localFlags.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const RiskIndicator(level: RiskLevel.high),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _HelpButtons(symptoms: [for (final f in _localFlags) f.flag]),
-          ),
-          _LocalRedFlags(hits: _localFlags),
-        ],
-        if (report != null && entry != null) ...[
-          const SizedBox(height: 16),
-          _ReportResult(
-            report: report,
-            entry: entry,
-            localFlags: _localFlags,
-            api: widget.api,
-            medicines: _medicines,
-            onAddMedicine: _addMentioned,
-          ),
-        ],
       ],
     );
   }
@@ -205,6 +256,7 @@ class _ReportResult extends StatelessWidget {
     required this.api,
     required this.medicines,
     required this.onAddMedicine,
+    required this.missedFlags,
   });
 
   final ReportResponse report;
@@ -213,6 +265,9 @@ class _ReportResult extends StatelessWidget {
   final ApiClient api;
   final List<String> medicines;
   final ValueChanged<String> onAddMedicine;
+
+  /// Emergencies the backend did not report (do not repeat the others).
+  final List<RedFlagHit> missedFlags;
 
   /// Urgent alerts first; alerts of the same level keep the order of the backend.
   List<SymptomResult> _mostSeriousFirst(List<SymptomResult> results) => [
@@ -239,36 +294,19 @@ class _ReportResult extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final note = report.note;
     final usedGemini = note.method == 'gemini';
-    // Do not repeat emergencies the backend already shows.
-    final missedNames = missedRedFlags(entry.text, report);
-    final missedFlags = [
-      for (final hit in localFlags)
-        if (missedNames.contains(hit.flag)) hit,
-    ];
-    final risk = overallRisk([
-      if (missedFlags.isNotEmpty) AlertLevel.urgent,
-      for (final r in report.results) alertForResult(r).level,
-    ]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RiskIndicator(
-          level: risk,
-          incomplete: report.unknownMedicines.isNotEmpty,
+        if (report.unknownMedicines.isNotEmpty)
+          const Text('Not all of your medicines could be checked.'),
+        Text(
+          'The risk level is the most serious alert below. It is not a diagnosis.',
+          style: textTheme.bodySmall,
         ),
-        if (risk == RiskLevel.high)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _HelpButtons(symptoms: [
-              for (final flag in missedFlags) flag.flag,
-              for (final r in report.results)
-                if (alertForResult(r).level == AlertLevel.urgent) r.symptom,
-            ]),
-          ),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -415,36 +453,20 @@ class _SymptomCard extends StatelessWidget {
     final showNotListedNote =
         !result.isKnownSideEffect && alert.level == AlertLevel.urgent;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return _SymptomFrame(
+      title: result.symptom,
+      serious: alert.level == AlertLevel.urgent,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  result.symptom,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              if (alert.level == AlertLevel.urgent) ...[
-                const SizedBox(width: 8),
-                const SeriousTag(),
-              ],
-            ],
-          ),
-        ),
         AlertCard(
           alert: alert,
           subtitle: showNotListedNote
               ? 'Not a listed side effect of your medicines.'
               : null,
         ),
-        WhyThisAlert(words: words, reason: alertReason(result)),
         for (final match in result.linkedMatches)
           ListTile(
             dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             title: Text(match.drug),
             subtitle: Text(_details(match)),
             trailing: FrequencyBadge(frequency: match.frequency),
@@ -458,6 +480,7 @@ class _SymptomCard extends StatelessWidget {
             subtitle: Text(match.timing?.message ??
                 'You were not taking it when this began.'),
           ),
+        WhyThisAlert(words: words, reason: alertReason(result)),
       ],
     );
   }
@@ -487,46 +510,61 @@ class _LocalRedFlags extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final MapEntry(key: flag, value: words) in wordsOf.entries) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(flag,
-                      style: Theme.of(context).textTheme.titleMedium),
-                ),
-                const SizedBox(width: 8),
-                const SeriousTag(),
-              ],
-            ),
+        for (final MapEntry(key: flag, value: words) in wordsOf.entries)
+          _SymptomFrame(
+            title: flag,
+            serious: true,
+            children: [
+              AlertCard(
+                alert: alertFor(symptom: flag),
+                subtitle:
+                    "Found by the app's own emergency check in your note.",
+              ),
+              WhyThisAlert(words: words, reason: redFlagReason(flag)),
+            ],
           ),
-          AlertCard(
-            alert: alertFor(symptom: flag),
-            subtitle: "Found by the app's own emergency check in your note.",
-          ),
-          WhyThisAlert(words: words, reason: redFlagReason(flag)),
-        ],
       ],
     );
   }
 }
 
-/// The two help buttons under a high-risk result: call 112 and tell my contact.
-class _HelpButtons extends StatelessWidget {
-  const _HelpButtons({required this.symptoms});
+/// One card per symptom: name, "SERIOUS" tag, and everything about it inside.
+class _SymptomFrame extends StatelessWidget {
+  const _SymptomFrame({
+    required this.title,
+    required this.serious,
+    required this.children,
+  });
 
-  final List<String> symptoms;
+  final String title;
+  final bool serious;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        const CallEmergencyButton(),
-        TellContactButton(symptoms: symptoms.toSet().toList()),
-      ],
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(title,
+                      style: Theme.of(context).textTheme.titleLarge),
+                ),
+                if (serious) ...[
+                  const SizedBox(width: 8),
+                  const SeriousTag(),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            ...children,
+          ],
+        ),
+      ),
     );
   }
 }

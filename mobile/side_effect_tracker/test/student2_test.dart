@@ -173,7 +173,7 @@ void main() {
 
     testWidgets('shows risk, emergency first, and why', (tester) async {
       await check(tester);
-      expect(find.text('Risk level: High'), findsOneWidget);
+      expect(find.text('High risk'), findsOneWidget);
       expect(tester.getTopLeft(find.text('Seek medical help now')).dy,
           lessThan(tester.getTopLeft(find.text('Rare side effect')).dy));
 
@@ -366,3 +366,4 @@ void main() {
     });
   });
 }
+

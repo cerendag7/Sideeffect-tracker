@@ -5,6 +5,7 @@ import 'package:side_effect_tracker/logic/app_lock.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/logic/reminders.dart';
 import 'package:side_effect_tracker/logic/user_profile.dart';
+import 'package:side_effect_tracker/screens/help_screen.dart';
 import 'package:side_effect_tracker/screens/profile_screen.dart';
 
 /// Settings button for the top bar.
@@ -146,6 +147,18 @@ class SettingsScreen extends StatelessWidget {
                 _ReminderTile(reminder: reminder),
               const Divider(height: 32),
               Text('About', style: textTheme.titleMedium),
+              ListTile(
+                key: const Key('helpTile'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.help_outline),
+                title: const Text('Help and AI'),
+                subtitle: const Text('How the app works, and the AI permission'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
+                ),
+              ),
               const SizedBox(height: 8),
               const Text(
                 'SideTrace helps you write down how you feel while taking '

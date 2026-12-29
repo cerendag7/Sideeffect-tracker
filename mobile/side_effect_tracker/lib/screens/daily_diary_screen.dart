@@ -5,12 +5,10 @@ import 'package:side_effect_tracker/logic/app_events.dart';
 import 'package:side_effect_tracker/logic/app_settings.dart';
 import 'package:side_effect_tracker/models/diary_entry.dart';
 import 'package:side_effect_tracker/screens/body_map_screen.dart';
-import 'package:side_effect_tracker/screens/help_screen.dart';
-import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/utils/date_format.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 import 'package:side_effect_tracker/widgets/empty_state.dart';
-import 'package:side_effect_tracker/widgets/emergency_button.dart';
-import 'package:side_effect_tracker/widgets/mood_picker.dart';
+import 'package:side_effect_tracker/widgets/page_header.dart';
 
 /// Screen to write a short note, save it with date and time, and list past notes.
 class DailyDiaryScreen extends StatefulWidget {
@@ -75,12 +73,12 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
 
   /// Quick symptom buttons: each adds a short sentence to the note (the user can still edit it).
   static const List<(String, String)> _quickPhrases = [
-    ('🤕 Headache', 'I have a headache.'),
-    ('🤢 Nausea', 'I feel nauseous.'),
-    ('😵 Dizziness', 'I feel dizzy.'),
-    ('😴 Tiredness', 'I feel very tired.'),
-    ('🤒 Stomach pain', 'My stomach hurts.'),
-    ('🔴 Skin rash', 'I have a skin rash.'),
+    ('Headache', 'I have a headache.'),
+    ('Nausea', 'I feel nauseous.'),
+    ('Dizziness', 'I feel dizzy.'),
+    ('Tiredness', 'I feel very tired.'),
+    ('Stomach pain', 'My stomach hurts.'),
+    ('Skin rash', 'I have a skin rash.'),
   ];
 
   void _addPhrase(String phrase) {
@@ -146,70 +144,84 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
   Widget build(BuildContext context) {
     // One ListView: no overflow on small screens when the keyboard opens.
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily Diary'),
-        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
-      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Text('Mood', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          const MoodPicker(),
-          const SizedBox(height: 16),
-          Text('Tap to add to your note',
-              style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final (label, phrase) in _quickPhrases)
-                ActionChip(
-                  label: Text(label),
-                  onPressed: () => _addPhrase(phrase),
+          // Writing comes first; everything else helps to write.
+          PageHeader(
+            title: 'How was your day?',
+            subtitle: 'Short is fine.',
+            child: Column(
+              children: [
+                TextField(
+                  key: const Key('diaryInput'),
+                  controller: _controller,
+                  minLines: 3,
+                  maxLines: 6,
+                  maxLength: _maxLength,
+                  decoration: const InputDecoration(
+                    hintText: 'How do you feel today?',
+                    filled: false,
+                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
                 ),
-              ActionChip(
-                key: const Key('bodyMapButton'),
-                avatar: const Icon(Icons.accessibility_new, size: 18),
-                label: const Text('Body map'),
-                onPressed: _openBodyMap,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('diaryInput'),
-            controller: _controller,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: _maxLength,
-            decoration: const InputDecoration(
-              labelText: 'How do you feel today?',
-              border: OutlineInputBorder(),
+                Row(
+                  children: [
+                    IconButton(
+                      key: const Key('voiceNoteButton'),
+                      tooltip: 'Speak',
+                      icon: const Icon(Icons.mic_none),
+                      onPressed: _speak,
+                    ),
+                    IconButton(
+                      key: const Key('bodyMapButton'),
+                      tooltip: 'Body map',
+                      icon: const Icon(Icons.accessibility_new),
+                      onPressed: _openBodyMap,
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      key: const Key('saveNoteButton'),
+                      style: AppTheme.mainButton,
+                      onPressed: _saveNote,
+                      child: const Text('Save note'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: const Key('voiceNoteButton'),
-                onPressed: _speak,
-                icon: const Icon(Icons.mic_none),
-                label: const Text('Speak'),
-              ),
-              FilledButton.icon(
-                key: const Key('saveNoteButton'),
-                onPressed: _saveNote,
-                icon: const Icon(Icons.save),
-                label: const Text('Save note'),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Tap to add a symptom',
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final (label, phrase) in _quickPhrases)
+                      ActionChip(
+                        label: Text(label),
+                        onPressed: () => _addPhrase(phrase),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
-          const Divider(height: 32),
-          ..._buildEntryList(),
+          for (final item in _buildEntryList())
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: item,
+            ),
         ],
       ),
     );
@@ -229,16 +241,19 @@ class _DailyDiaryScreenState extends State<DailyDiaryScreen> {
         ),
       ];
     }
+    final theme = Theme.of(context);
     return [
+      Text('Past notes', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 4),
       for (final entry in _entries)
         Card(
           child: ListTile(
-            leading: const Icon(Icons.note_alt_outlined),
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
             title: Text(entry.text),
             subtitle: Text(formatDateTime(entry.createdAt)),
             trailing: IconButton(
               tooltip: 'Delete note',
-              icon: const Icon(Icons.delete_outline),
+              icon: Icon(Icons.close, size: 20, color: theme.colorScheme.outline),
               onPressed: () => _deleteEntry(entry),
             ),
           ),

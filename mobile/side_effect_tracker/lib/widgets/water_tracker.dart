@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/data/water_storage.dart';
+import 'package:side_effect_tracker/widgets/illustrations.dart';
+import 'package:side_effect_tracker/widgets/picture_tile.dart';
 
-/// Counts today's glasses of water with + and - buttons and a progress bar.
+/// Counts today's glasses of water with + and - buttons and a glass that fills up.
 class WaterTracker extends StatefulWidget {
   const WaterTracker({super.key});
 
@@ -39,45 +41,28 @@ class _WaterTrackerState extends State<WaterTracker> {
   @override
   Widget build(BuildContext context) {
     const goal = WaterStorage.goal;
-    return Row(
-      children: [
+    Widget button(String key, String tooltip, IconData icon, int delta) =>
         IconButton.filledTonal(
-          key: const Key('waterRemove'),
-          tooltip: 'One glass less',
-          icon: const Icon(Icons.remove),
-          onPressed: _glasses == 0 ? null : () => _change(-1),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$_glasses / $goal glasses',
-                key: const Key('waterCount'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 6),
-              // The bar slides to the new value instead of jumping.
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: (_glasses / goal).clamp(0.0, 1.0)),
-                duration: const Duration(milliseconds: 300),
-                builder: (context, value, _) => LinearProgressIndicator(
-                  value: value,
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        IconButton.filled(
-          key: const Key('waterAdd'),
-          tooltip: 'One glass more',
-          icon: const Icon(Icons.add),
-          onPressed: () => _change(1),
-        ),
+          key: Key(key),
+          tooltip: tooltip,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(icon, size: 20),
+          onPressed: _glasses + delta < 0 ? null : () => _change(delta),
+        );
+
+    return PictureTile(
+      // The water rises to the new level instead of jumping.
+      picture: TweenAnimationBuilder<double>(
+        tween: Tween(end: (_glasses / goal).clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 300),
+        builder: (context, value, _) => WaterGlass(part: value),
+      ),
+      title: '$_glasses / $goal glasses',
+      titleKey: const Key('waterCount'),
+      subtitle: 'Water',
+      actions: [
+        button('waterRemove', 'One glass less', Icons.remove, -1),
+        button('waterAdd', 'One glass more', Icons.add, 1),
       ],
     );
   }

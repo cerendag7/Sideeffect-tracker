@@ -3,12 +3,10 @@ import 'package:side_effect_tracker/data/api_client.dart';
 import 'package:side_effect_tracker/data/sample_report_data.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
 import 'package:side_effect_tracker/models/side_effect.dart';
-import 'package:side_effect_tracker/screens/help_screen.dart';
-import 'package:side_effect_tracker/screens/settings_screen.dart';
 import 'package:side_effect_tracker/widgets/alert_card.dart';
-import 'package:side_effect_tracker/widgets/emergency_button.dart';
 import 'package:side_effect_tracker/widgets/frequency_badge.dart';
 import 'package:side_effect_tracker/widgets/live_report_view.dart';
+import 'package:side_effect_tracker/widgets/page_header.dart';
 
 /// Two views of the report: Live = real report from the backend, Sample = example data.
 enum _ReportMode { live, sample }
@@ -35,79 +33,81 @@ class _SideEffectReportScreenState extends State<SideEffectReportScreen> {
     final scenario = _selectedScenario;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Side-Effect Report'),
-        actions: const [EmergencyButton(), SettingsButton(), HelpButton()],
-      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          SegmentedButton<_ReportMode>(
-            segments: const [
-              ButtonSegment(
-                value: _ReportMode.live,
-                label: Text('Live'),
-                icon: Icon(Icons.cloud_outlined),
-              ),
-              ButtonSegment(
-                value: _ReportMode.sample,
-                label: Text('Sample'),
-                icon: Icon(Icons.science_outlined),
-              ),
-            ],
-            selected: {_mode},
-            onSelectionChanged: (selection) =>
-                setState(() => _mode = selection.first),
-          ),
-          const SizedBox(height: 16),
-
           if (_mode == _ReportMode.live)
             LiveReportView(api: widget.api)
-          else ...[
-            const _SampleDataBanner(),
-            const SizedBox(height: 16),
-
-            // 1) Red-flag scenarios
-            Text('Red-flag scenarios (demo)', style: textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          else
+            PageHeader(
+              title: 'Example report',
+              subtitle: 'To try the app without a server.',
+              child: OutlinedButton.icon(
+                key: const Key('showLiveButton'),
+                onPressed: () => setState(() => _mode = _ReportMode.live),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Back to my report'),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ChoiceChip(
-                  label: const Text('None'),
-                  selected: scenario == null,
-                  onSelected: (_) => setState(() => _selectedScenario = null),
-                ),
-                for (final s in sampleRedFlagScenarios)
-                  ChoiceChip(
-                    label: Text(s.symptom),
-                    selected: scenario == s,
-                    onSelected: (_) => setState(() => _selectedScenario = s),
+                if (_mode == _ReportMode.live)
+                  TextButton(
+                    key: const Key('showSampleButton'),
+                    onPressed: () => setState(() => _mode = _ReportMode.sample),
+                    child: const Text('See an example report'),
+                  )
+                else ...[
+                  const _SampleDataBanner(),
+                  const SizedBox(height: 16),
+
+                  // 1) Red-flag scenarios
+                  Text('Red-flag scenarios (demo)', style: textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('None'),
+                        selected: scenario == null,
+                        onSelected: (_) => setState(() => _selectedScenario = null),
+                      ),
+                      for (final s in sampleRedFlagScenarios)
+                        ChoiceChip(
+                          label: Text(s.symptom),
+                          selected: scenario == s,
+                          onSelected: (_) => setState(() => _selectedScenario = s),
+                        ),
+                    ],
                   ),
+                  if (scenario != null) ...[
+                    const SizedBox(height: 8),
+                    AlertCard(
+                      alert: alertFor(
+                        symptom: scenario.symptom,
+                        frequency: scenario.frequency,
+                      ),
+                      subtitle: 'Sample: reported while taking ${scenario.medicine}.',
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+
+                  // 2) Sample side effects by medicine
+                  Text('Side effects by medicine', style: textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  for (final item in sampleReport) _MedicineCard(item: item),
+                ],
+                const SizedBox(height: 8),
+
+                // 3) Alert rules table
+                const _AlertRulesSection(),
               ],
             ),
-            if (scenario != null) ...[
-              const SizedBox(height: 8),
-              AlertCard(
-                alert: alertFor(
-                  symptom: scenario.symptom,
-                  frequency: scenario.frequency,
-                ),
-                subtitle: 'Sample: reported while taking ${scenario.medicine}.',
-              ),
-            ],
-            const SizedBox(height: 24),
-
-            // 2) Sample side effects by medicine
-            Text('Side effects by medicine', style: textTheme.titleMedium),
-            const SizedBox(height: 8),
-            for (final item in sampleReport) _MedicineCard(item: item),
-          ],
-          const SizedBox(height: 16),
-
-          // 3) Alert rules table
-          const _AlertRulesSection(),
+          ),
         ],
       ),
     );
@@ -203,7 +203,9 @@ class _AlertRulesSection extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
         children: [
           Table(
-            border: TableBorder.all(color: Colors.grey.shade400),
+            border: TableBorder.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
             columnWidths: const {
               0: FlexColumnWidth(3),
               1: FlexColumnWidth(2),
@@ -211,7 +213,9 @@ class _AlertRulesSection extends StatelessWidget {
             },
             children: [
               TableRow(
-                decoration: BoxDecoration(color: Colors.grey.shade200),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                ),
                 children: [
                   cell('Symptom type', style: headerStyle),
                   cell('Frequency', style: headerStyle),

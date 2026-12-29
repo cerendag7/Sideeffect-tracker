@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:side_effect_tracker/logic/alert_rules.dart';
+import 'package:side_effect_tracker/theme/app_theme.dart';
 
 /// Uyarıyı önem düzeyine göre renkli bir kartta gösterir.
 class AlertCard extends StatelessWidget {
@@ -12,17 +13,9 @@ class AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Önem düzeyine göre renk ve ikon: acil = kırmızı, uyarı = turuncu, bilgi = mavi.
-    final Color background = switch (alert.level) {
-      AlertLevel.urgent => Colors.red.shade100,
-      AlertLevel.warning => Colors.orange.shade100,
-      AlertLevel.info => Colors.blue.shade50,
-    };
-    final Color foreground = switch (alert.level) {
-      AlertLevel.urgent => Colors.red.shade900,
-      AlertLevel.warning => Colors.orange.shade900,
-      AlertLevel.info => Colors.blue.shade900,
-    };
+    // Önem düzeyine göre renk ve ikon: acil = kırmızı, uyarı = altın, bilgi = sakin yeşil.
+    final (:background, :foreground) =
+        alertColors(alert.level, Theme.of(context).brightness);
     final IconData icon = switch (alert.level) {
       AlertLevel.urgent => Icons.error,
       AlertLevel.warning => Icons.warning_amber,
@@ -31,12 +24,13 @@ class AlertCard extends StatelessWidget {
 
     return Card(
       color: background,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: foreground, size: 32),
+            Icon(icon, color: foreground, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
