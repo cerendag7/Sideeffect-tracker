@@ -111,6 +111,9 @@ Map<String, dynamic> emergencyCardBody({
   return {
     'name': profile.name.isEmpty ? 'Name not given' : profile.name,
     if (profile.bloodType.isNotEmpty) 'blood_type': profile.bloodType,
+    // Paramedics need to know this too (the backend prints it on the card).
+    'pregnant': profile.pregnant,
+    'breastfeeding': profile.breastfeeding,
     'allergies': profile.allergyList,
     'conditions': profile.conditionList,
     'medicines': medicines,
